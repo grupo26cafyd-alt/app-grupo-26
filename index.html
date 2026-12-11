@@ -228,7 +228,14 @@
   /* Vídeo */
   .video { position: relative; width: 100%; max-width: 820px; aspect-ratio: 16 / 9; }
   .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 14px; }
-  .intensidad { position: absolute; top: 0; left: 18px; right: 18px; height: 4px; border-radius: 0 0 4px 4px; }
+  .intensidad { position: absolute; z-index: 1; top: 0; left: 18px; right: 18px; height: 4px; border-radius: 0 0 4px 4px; }
+  /* Miniatura explicativa de cada ejercicio (esquema de media pista dibujado con SVG) */
+  .miniatura { position: relative; margin: -18px -18px 12px; border-radius: 18px 18px 0 0; overflow: hidden; line-height: 0; }
+  .miniatura svg { width: 100%; height: auto; display: block; }
+  .miniatura .marca { position: absolute; right: 10px; bottom: 10px; line-height: 1; background: rgba(15,23,42,.8); color: #fff;
+                      font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px; }
+  .miniatura.grande { margin: 0 0 4px; border-radius: 14px; max-width: 560px; }
+  .leyenda-pista { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--gris); margin-top: 10px; }
 
   /* Móvil: el menú lateral pasa arriba */
   @media (max-width: 860px) {
@@ -254,6 +261,10 @@
 
 <main id="app"><p class="tenue">Cargando…</p></main>
 <dialog id="dlg"></dialog>
+<!-- Puntas de flecha que usan las miniaturas de los ejercicios -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="punta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1e293b"/></marker>
+</defs></svg>
 <div id="toast"></div>
 
 <script>
@@ -997,16 +1008,15 @@ async function guardarAsistencia(idEnt) {
 
 function vistaEjercicios() {
   const lista = [...DB.ejercicio].sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const colorInt = { Baja: 'var(--verde)', Media: 'var(--ambar)', Alta: 'var(--rojo)' };
   const grupos = [...INTENSIDADES, null].map(i => ({ i, l: lista.filter(e => i ? e.intensidad === i : !INTENSIDADES.includes(e.intensidad)) })).filter(g => g.l.length);
   const tarjeta = e => {
     const usos = DB.incluye.filter(x => x.id_ejercicio === e.id_ejercicio).length;
     return `<article class="card clic" onclick="irA('ejercicio', ${e.id_ejercicio})">
-      <div class="intensidad" style="background:${colorInt[e.intensidad] || 'var(--borde)'}"></div>
-      <h4 style="margin-top:4px">${esc(e.nombre)}</h4>
+      ${miniatura(e)}
+      <h4>${esc(e.nombre)}</h4>
       <p class="tenue" style="margin:6px 0 0">${esc(e.objetivo || 'Sin objetivo')}</p>
       <div class="chips">${e.material ? `<span class="chip">🧰 ${esc(e.material)}</span>` : ''}
-        ${e.video_url ? '<span class="chip">▶ Vídeo</span>' : ''}<span class="chip">🔁 ${usos} ${usos === 1 ? 'sesión' : 'sesiones'}</span></div>
+<span class="chip">🔁 ${usos} ${usos === 1 ? 'sesión' : 'sesiones'}</span></div>
       <div class="card-acciones">${botonesEditar('ejercicio', e.id_ejercicio)}</div></article>`;
   };
   return (EQUIPO ? '' : `<button onclick="irA('equipos')" style="margin-bottom:14px">← Mis equipos</button>`) +
@@ -1015,6 +1025,87 @@ function vistaEjercicios() {
     (grupos.length ? grupos.map(g => bloque(g.i ? `${{ Baja: '🟢', Media: '🟠', Alta: '🔴' }[g.i]} Intensidad ${g.i.toLowerCase()}` : 'Sin intensidad', g.l.length,
       `<div class="rejilla-cards">${g.l.map(tarjeta).join('')}</div>`)).join('') : vacio('📚', 'El catálogo está vacío.'));
 }
+
+// =====================================================================
+// MINIATURA EXPLICATIVA DE UN EJERCICIO
+// Se dibuja con SVG una media pista con jugadores y flechas. El tipo de dibujo
+// se elige buscando palabras clave en el nombre, objetivo y descripción.
+// No se guarda nada en la base de datos: se calcula cada vez.
+//   O azul = atacante   X roja = defensor   → movimiento   - - → pase   ▲ cono
+// =====================================================================
+const quitarTildes = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const PLANTILLAS = [
+  { tipo: 'calentamiento', claves: ['calent', 'movilidad', 'activacion', 'estiram', 'cono'] },
+  { tipo: 'bandejas',      claves: ['bandeja', 'finaliz', 'entrada', 'rueda'] },
+  { tipo: 'tiro',          claves: ['tiro', 'lanzam', 'triple', 'posiciones'] },
+  { tipo: 'contraataque',  claves: ['contraataque', 'transicion', '3x2', '2x1', 'superioridad'] },
+  { tipo: 'defensa',       claves: ['defensa', 'defensiv', '1x1', 'zigzag', 'desplazamiento'] },
+  { tipo: 'rebote',        claves: ['rebote', 'bloqueo de rebote'] },
+  { tipo: 'pase',          claves: ['pase', 'pases', 'circulacion'] },
+  { tipo: 'partido',       claves: ['partido', '5x5', '4x4', 'juego', 'colectivo'] },
+];
+
+function tipoEjercicio(e) {
+  const texto = quitarTildes([e.nombre, e.objetivo, e.descripcion].join(' '));
+  return PLANTILLAS.find(p => p.claves.some(c => texto.includes(c)))?.tipo || 'general';
+}
+
+function miniatura(e, grande = false) {
+  // Piezas del dibujo
+  const O = (x, y, n = '') => `<circle cx="${x}" cy="${y}" r="7" fill="#1c7ed6" stroke="#fff" stroke-width="1.5"/>` +
+    (n ? `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${n}</text>` : '');
+  const X = (x, y) => `<g stroke="#e03131" stroke-width="3" stroke-linecap="round"><path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/></g>`;
+  const mov = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#punta)"/>`;
+  const pase = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#punta)"/>`;
+  const bote = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="1.5 3" stroke-linecap="round" marker-end="url(#punta)"/>`;
+  const cono = (x, y) => `<path d="M${x} ${y - 6} L${x + 5} ${y + 4} L${x - 5} ${y + 4} z" fill="#f08c00" stroke="#fff" stroke-width="1"/>`;
+  const balon = (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="#e8590c" stroke="#7c2d12" stroke-width="1"/>`;
+
+  // Lo que cambia según el tipo de ejercicio
+  const DIBUJOS = {
+    calentamiento: () => [[40, 120], [80, 95], [120, 120], [160, 95], [200, 120]].map(([x, y]) => cono(x, y)).join('') +
+      mov('M20 132 Q60 70 80 108 T120 108 T160 108 T215 100') + O(20, 132),
+    bandejas: () => O(30, 125, '') + O(30, 112) + O(210, 125) + O(210, 112) + balon(37, 106) +
+      pase('M38 108 Q120 90 202 108') + mov('M30 104 Q50 50 112 22') + mov('M210 104 Q190 60 128 24'),
+    tiro: () => [[30, 18, 1], [52, 70, 2], [120, 100, 3], [188, 70, 4], [210, 18, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
+      pase('M120 92 L120 26') + pase('M58 64 Q90 30 113 18') + balon(126, 100),
+    contraataque: () => O(60, 125, 1) + O(120, 130, 2) + O(180, 125, 3) + X(100, 50) + X(140, 50) + balon(127, 128) +
+      mov('M60 117 L75 45') + bote('M120 122 L120 70') + mov('M180 117 L165 45') + pase('M120 70 L80 48'),
+    defensa: () => X(40, 30) + O(52, 22) + mov('M40 38 L110 62 L50 90 L120 118 L60 134') +
+      cono(110, 62) + cono(50, 90) + cono(120, 118),
+    rebote: () => X(95, 50) + X(145, 50) + O(85, 70) + O(155, 70) + balon(120, 16) +
+      mov('M85 62 Q90 35 112 22') + mov('M155 62 Q150 35 128 22') + `<path d="M98 54 L88 64 M142 54 L152 64" stroke="#e03131" stroke-width="2"/>`,
+    pase: () => O(60, 110, 1) + O(180, 110, 2) + O(120, 50, 3) + balon(67, 104) +
+      pase('M68 106 L172 106') + pase('M176 102 L127 57') + pase('M113 57 L66 102'),
+    partido: () => [[120, 110, 1], [45, 80, 2], [195, 80, 3], [90, 45, 4], [150, 45, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
+      [[120, 95], [58, 68], [182, 68], [100, 32], [140, 32]].map(([x, y]) => X(x, y)).join('') + balon(127, 116) +
+      pase('M113 106 L52 84') + mov('M195 72 Q200 40 152 22'),
+    general: () => O(120, 115, 1) + balon(127, 110) + bote('M120 107 L120 40') + mov('M120 40 L120 26'),
+  };
+
+  const tipo = tipoEjercicio(e);
+  const color = { Baja: '#2f9e44', Media: '#f08c00', Alta: '#e03131' }[e.intensidad] || '#94a3b8';
+  // Media pista: suelo, zona, tiro libre, línea de 3, tablero y aro
+  const pista = `
+    <rect width="240" height="140" fill="#e9c08f"/>
+    <g fill="none" stroke="#fff" stroke-width="2" opacity=".95">
+      <rect x="1" y="1" width="238" height="138"/>
+      <rect x="92" y="1" width="56" height="54" fill="rgba(255,255,255,.12)"/>
+      <circle cx="120" cy="55" r="18"/>
+      <path d="M22 1 V22 A100 100 0 0 0 218 22 V1"/>
+      <path d="M100 139 A20 20 0 0 1 140 139"/>
+    </g>
+    <path d="M108 8 H132" stroke="#334155" stroke-width="3"/>
+    <circle cx="120" cy="15" r="5" fill="none" stroke="#e8590c" stroke-width="2"/>`;
+  const svg = `<svg viewBox="0 0 240 140" role="img" aria-label="Esquema del ejercicio ${esc(e.nombre)}">
+    ${pista}${DIBUJOS[tipo]()}
+    <rect x="0" y="136" width="240" height="4" fill="${color}"/></svg>`;
+  return `<div class="miniatura ${grande ? 'grande' : ''}">${svg}${e.video_url ? '<span class="marca">▶ Vídeo</span>' : ''}</div>`;
+}
+
+const LEYENDA_PISTA = `<div class="leyenda-pista"><span><b style="color:#1c7ed6">●</b> Atacante</span><span><b style="color:#e03131">✕</b> Defensor</span>
+  <span>━➜ Movimiento</span><span>╌➜ Pase</span><span>┄➜ Bote</span><span><b style="color:#f08c00">▲</b> Cono</span></div>`;
 
 // Convierte un enlace de YouTube/Vimeo en un reproductor incrustado
 function htmlVideo(url) {
@@ -1046,7 +1137,10 @@ function vistaEjercicio(id) {
       ${kpi('🧰', esc(e.material || '—'), 'Material')}
       ${kpi('🔁', DB.incluye.filter(x => x.id_ejercicio === id).length, 'Sesiones en las que se usa')}
     </div>
-    ${e.descripcion ? `<div class="panel" style="margin-bottom:18px"><h3>📝 Descripción</h3>${esc(e.descripcion)}</div>` : ''}
+    <div class="dos-col">
+      <div class="panel"><h3>🗺️ Esquema del ejercicio</h3>${miniatura(e, true)}${LEYENDA_PISTA}</div>
+      <div class="panel"><h3>📝 Descripción</h3>${esc(e.descripcion || 'Sin descripción. Pulsa "Editar" para añadirla.')}</div>
+    </div>
     <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>`;
 }
 
