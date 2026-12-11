@@ -3,113 +3,337 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Club de baloncesto · Equipos</title>
+  <title>Club de baloncesto</title>
 
   <!-- 1) ESTILOS: solo apariencia, no afectan al funcionamiento -->
   <style>
-    body   { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    body   { font-family: system-ui, sans-serif; max-width: 1000px; margin: 2rem auto; padding: 0 1rem; color: #222; }
     h1     { color: #c4500c; }
+    nav    { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.5rem; }
+    nav button        { padding: .5rem .9rem; border: 1px solid #c4500c; background: #fff; color: #c4500c; border-radius: 4px; cursor: pointer; }
+    nav button.activa { background: #c4500c; color: #fff; }
     table  { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
     th, td { border-bottom: 1px solid #ddd; padding: .5rem; text-align: left; }
     th     { background: #f4f4f4; }
     form   { display: grid; grid-template-columns: 140px 1fr; gap: .5rem 1rem; max-width: 500px; }
-    button { grid-column: 2; padding: .6rem; background: #c4500c; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
-    #mensaje       { margin-top: 1rem; font-weight: bold; }
-    .error         { color: #b00020; }
-    .ok            { color: #1b7f3b; }
+    form button { grid-column: 2; padding: .6rem; background: #c4500c; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    .oculto { display: none; }
+    .error  { color: #b00020; font-weight: bold; }
+    .ok     { color: #1b7f3b; font-weight: bold; }
   </style>
 </head>
 <body>
-  <h1>Equipos</h1>
+  <h1>Club de baloncesto</h1>
 
-  <!-- 2) TABLA donde se pintan los equipos que vienen de Supabase -->
+  <!-- 2) PESTAÑAS: el JavaScript crea un botón por cada sección -->
+  <nav id="pestanas"></nav>
+
+  <!-- 3) TABLA donde se pintan los registros de la pestaña elegida -->
+  <h2 id="titulo"></h2>
   <table>
-    <thead>
-      <tr><th>Nombre</th><th>Categoría</th><th>Temporada</th><th>Competición</th><th>Tipo</th></tr>
-    </thead>
-    <tbody id="cuerpo-tabla">
-      <tr><td colspan="5">Cargando…</td></tr>
-    </tbody>
+    <thead id="cabecera"></thead>
+    <tbody id="cuerpo-tabla"></tbody>
   </table>
-
-  <!-- 3) FORMULARIO para añadir un equipo nuevo.
-       Cada "name" coincide con el nombre de una columna de la tabla equipo. -->
-  <h2>Añadir equipo</h2>
-  <form id="formulario">
-    <label for="nombre">Nombre *</label>
-    <input id="nombre" name="nombre" required>
-
-    <label for="categoria">Categoría</label>
-    <input id="categoria" name="categoria" placeholder="Junior, Senior…">
-
-    <label for="temporada">Temporada</label>
-    <input id="temporada" name="temporada" placeholder="2026-2027">
-
-    <label for="competicion">Competición</label>
-    <input id="competicion" name="competicion">
-
-    <label for="tipo">Tipo</label>
-    <select id="tipo" name="tipo">
-      <option value="propio">Propio</option>
-      <option value="rival">Rival</option>
-    </select>
-
-    <button type="submit">Guardar</button>
-  </form>
   <p id="mensaje"></p>
 
-  <!-- 4) LIBRERÍA supabase-js cargada desde un CDN (no hace falta instalar nada) -->
+  <!-- 4) FORMULARIO para añadir un equipo (solo se ve en la pestaña Equipos).
+       Cada "name" coincide con el nombre de una columna de la tabla equipo. -->
+  <section id="seccion-formulario" class="oculto">
+    <h2>Añadir equipo</h2>
+    <form id="formulario">
+      <label for="nombre">Nombre *</label>
+      <input id="nombre" name="nombre" required>
+
+      <label for="categoria">Categoría</label>
+      <input id="categoria" name="categoria" placeholder="Junior, Senior…">
+
+      <label for="temporada">Temporada</label>
+      <input id="temporada" name="temporada" placeholder="2026-2027">
+
+      <label for="competicion">Competición</label>
+      <input id="competicion" name="competicion">
+
+      <label for="tipo">Tipo</label>
+      <select id="tipo" name="tipo">
+        <option value="propio">Propio</option>
+        <option value="rival">Rival</option>
+      </select>
+
+      <button type="submit">Guardar</button>
+    </form>
+  </section>
+
+  <!-- 5) LIBRERÍA supabase-js cargada desde un CDN (no hace falta instalar nada) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- 5) NUESTRO CÓDIGO -->
+  <!-- 6) NUESTRO CÓDIGO -->
   <script>
-    // 5.1) Conexión. La publishable key es PÚBLICA: puede estar aquí.
+    // 6.1) Conexión. La publishable key es PÚBLICA: puede estar aquí.
     //      La secret key NUNCA se pone en esta página.
     const SUPABASE_URL = 'https://pvlwkgoyyxexmxrgmcjh.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const cuerpoTabla = document.getElementById('cuerpo-tabla');
-    const formulario  = document.getElementById('formulario');
-    const mensaje     = document.getElementById('mensaje');
+    // 6.2) Pequeñas ayudas
+    const hoy = new Date().toISOString().slice(0, 10);   // fecha de hoy, 'AAAA-MM-DD'
 
-    // 5.2) Mostrar un aviso verde (ok) o rojo (error) debajo del formulario
-    function avisar(texto, tipo) {
-      mensaje.textContent = texto;
-      mensaje.className = tipo;
+    // Una lesión está activa si ya empezó y todavía no tiene alta real
+    function lesionActiva(l) {
+      return l.fecha_inicio <= hoy && !l.fecha_alta_real;
     }
 
-    // 5.3) LEER: pide los equipos a Supabase y los pinta en la tabla
-    async function cargarEquipos() {
-      const { data, error } = await db
-        .from('equipo')
-        .select('nombre, categoria, temporada, competicion, tipo')
-        .order('nombre');
+    // Tiros: "anotados/intentados (porcentaje)", p. ej. "5/9 (56%)" -> derivado
+    function tiro(anotados, intentados) {
+      if (intentados === 0) return '0/0';
+      return anotados + '/' + intentados + ' (' + Math.round(100 * anotados / intentados) + '%)';
+    }
+
+    // Enlace seguro: solo si la dirección empieza por http:// o https://
+    function enlace(url, texto) {
+      if (!url || !/^https?:\/\//i.test(url)) return null;
+      const a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = texto;
+      return a;
+    }
+
+    // 6.3) SECCIONES. Cada una dice:
+    //   tabla    -> de qué tabla de Supabase se lee
+    //   select   -> qué columnas se piden. "equipo(nombre)" trae el nombre
+    //               del equipo relacionado gracias a la clave foránea.
+    //   orden    -> por qué columna se ordena
+    //   columnas -> [cabecera, función que saca el valor de cada fila]
+    //   Los atributos DERIVADOS (estado, duración total, resultado) se
+    //   calculan aquí, no se guardan en la base de datos.
+    const SECCIONES = {
+      equipos: {
+        titulo: 'Equipos', tabla: 'equipo', orden: 'nombre',
+        select: 'nombre, categoria, temporada, competicion, tipo',
+        columnas: [
+          ['Nombre',      e => e.nombre],
+          ['Categoría',   e => e.categoria],
+          ['Temporada',   e => e.temporada],
+          ['Competición', e => e.competicion],
+          ['Tipo',        e => e.tipo],
+        ],
+      },
+      jugadores: {
+        titulo: 'Plantilla', tabla: 'jugador', orden: 'nombre',
+        select: 'dorsal, nombre, posicion, altura, peso, fecha_nacimiento, equipo(nombre), lesion(fecha_inicio, fecha_alta_real)',
+        columnas: [
+          ['Dorsal',    j => j.dorsal],
+          ['Nombre',    j => j.nombre],
+          ['Equipo',    j => j.equipo?.nombre],
+          ['Posición',  j => j.posicion],
+          ['Altura (m)',j => j.altura],
+          ['Peso (kg)', j => j.peso],
+          ['Estado',    j => j.lesion.some(lesionActiva) ? 'Lesionado' : 'Disponible'],  // derivado
+        ],
+      },
+      cuerpo: {
+        titulo: 'Cuerpo técnico', tabla: 'cuerpo_tecnico', orden: 'nombre',
+        select: 'nombre, cargo, telefono, equipo(nombre)',
+        columnas: [
+          ['Nombre',   c => c.nombre],
+          ['Cargo',    c => c.cargo],
+          ['Teléfono', c => c.telefono],
+          ['Equipo',   c => c.equipo?.nombre],
+        ],
+      },
+      entrenamientos: {
+        titulo: 'Entrenamientos', tabla: 'entrenamiento', orden: 'fecha',
+        select: 'fecha, hora, objetivo, equipo(nombre), incluye(duracion)',
+        columnas: [
+          ['Fecha',    t => t.fecha],
+          ['Hora',     t => t.hora?.slice(0, 5)],
+          ['Equipo',   t => t.equipo?.nombre],
+          ['Objetivo', t => t.objetivo],
+          ['Duración total (min)', t => t.incluye.reduce((suma, i) => suma + i.duracion, 0)],  // derivado
+        ],
+      },
+      ejercicios: {
+        titulo: 'Ejercicios', tabla: 'ejercicio', orden: 'nombre',
+        select: 'nombre, objetivo, intensidad, material, video_url',
+        columnas: [
+          ['Nombre',     x => x.nombre],
+          ['Objetivo',   x => x.objetivo],
+          ['Intensidad', x => x.intensidad],
+          ['Material',   x => x.material],
+          ['Vídeo',      x => enlace(x.video_url, 'Ver vídeo')],
+        ],
+      },
+      lesiones: {
+        titulo: 'Lesiones', tabla: 'lesion', orden: 'fecha_inicio',
+        select: 'tipo, zona, gravedad, fecha_inicio, fecha_alta_prevista, fecha_alta_real, jugador(nombre)',
+        columnas: [
+          ['Jugador',      l => l.jugador?.nombre],
+          ['Tipo',         l => l.tipo],
+          ['Zona',         l => l.zona],
+          ['Gravedad',     l => l.gravedad],
+          ['Inicio',       l => l.fecha_inicio],
+          ['Alta prevista',l => l.fecha_alta_prevista],
+          ['Alta real',    l => l.fecha_alta_real],
+        ],
+      },
+      partidos: {
+        titulo: 'Partidos', tabla: 'partido', orden: 'fecha',
+        select: 'fecha, competicion, jornada, disputa(es_local, puntos, equipo(nombre))',
+        columnas: [
+          ['Fecha',       p => p.fecha],
+          ['Competición', p => p.competicion],
+          ['Jornada',     p => p.jornada],
+          ['Local',       p => p.disputa.find(d => d.es_local)?.equipo?.nombre],
+          ['Visitante',   p => p.disputa.find(d => !d.es_local)?.equipo?.nombre],
+          ['Resultado',   p => {                                                   // derivado
+            const local = p.disputa.find(d => d.es_local);
+            const visit = p.disputa.find(d => !d.es_local);
+            if (local?.puntos == null || visit?.puntos == null) return 'Sin jugar';
+            return local.puntos + ' - ' + visit.puntos;
+          }],
+        ],
+      },
+      asistencia: {
+        titulo: 'Asistencia', tabla: 'asistencia', orden: 'id_entrenamiento',
+        select: 'presente, justificada, retraso, jugador(nombre), entrenamiento(fecha)',
+        columnas: [
+          ['Entrenamiento', a => a.entrenamiento?.fecha],
+          ['Jugador',       a => a.jugador?.nombre],
+          ['Presente',      a => a.presente ? 'Sí' : 'No'],
+          ['Justificada',   a => a.justificada ? 'Sí' : 'No'],
+          ['Retraso',       a => a.retraso ? 'Sí' : 'No'],
+        ],
+      },
+      incluye: {
+        titulo: 'Ejercicios por sesión', tabla: 'incluye', orden: 'id_entrenamiento',
+        select: 'orden, duracion, repeticiones, entrenamiento(fecha), ejercicio(nombre)',
+        columnas: [
+          ['Entrenamiento',  i => i.entrenamiento?.fecha],
+          ['Orden',          i => i.orden],
+          ['Ejercicio',      i => i.ejercicio?.nombre],
+          ['Duración (min)', i => i.duracion],
+          ['Repeticiones',   i => i.repeticiones],
+        ],
+      },
+      disputa: {
+        titulo: 'Equipos por partido', tabla: 'disputa', orden: 'id_partido',
+        select: 'es_local, puntos, partido(fecha), equipo(nombre)',
+        columnas: [
+          ['Partido',          d => d.partido?.fecha],
+          ['Equipo',           d => d.equipo?.nombre],
+          ['Local/visitante',  d => d.es_local ? 'Local' : 'Visitante'],
+          ['Puntos',           d => d.puntos],
+        ],
+      },
+      estadisticas: {
+        titulo: 'Estadísticas', tabla: 'estadistica', orden: 'id_partido',
+        select: '*, jugador(nombre), partido(fecha)',
+        columnas: [
+          ['Partido', e => e.partido?.fecha],
+          ['Jugador', e => e.jugador?.nombre],
+          ['Min',     e => e.minutos],
+          ['Puntos',  e => e.tiros_libres_anotados + 2 * e.tiros_2_anotados + 3 * e.tiros_3_anotados],  // derivado
+          ['TL',      e => tiro(e.tiros_libres_anotados, e.tiros_libres_intentados)],
+          ['T2',      e => tiro(e.tiros_2_anotados, e.tiros_2_intentados)],
+          ['T3',      e => tiro(e.tiros_3_anotados, e.tiros_3_intentados)],
+          ['Reb',     e => e.rebotes],
+          ['Ast',     e => e.asistencias],
+          ['Rob',     e => e.robos],
+          ['Tap',     e => e.tapones],
+          ['Pér',     e => e.perdidas],
+          ['Fal',     e => e.faltas],
+        ],
+      },
+    };
+
+    const pestanas    = document.getElementById('pestanas');
+    const titulo      = document.getElementById('titulo');
+    const cabecera    = document.getElementById('cabecera');
+    const cuerpoTabla = document.getElementById('cuerpo-tabla');
+    const mensaje     = document.getElementById('mensaje');
+    const seccionForm = document.getElementById('seccion-formulario');
+    const formulario  = document.getElementById('formulario');
+    let seccionActual = 'equipos';
+
+    // 6.4) Mostrar un aviso verde (ok) o rojo (error)
+    function avisar(texto, tipo) {
+      mensaje.textContent = texto;
+      mensaje.className = tipo || '';
+    }
+
+    // 6.5) Escribir un mensaje que ocupa toda la fila de la tabla
+    function filaUnica(texto, numColumnas) {
+      cuerpoTabla.innerHTML = '';
+      const fila = document.createElement('tr');
+      const celda = document.createElement('td');
+      celda.colSpan = numColumnas;
+      celda.textContent = texto;
+      fila.appendChild(celda);
+      cuerpoTabla.appendChild(fila);
+    }
+
+    // 6.6) LEER: pide a Supabase los registros de una sección y los pinta
+    async function mostrarSeccion(clave) {
+      seccionActual = clave;
+      const s = SECCIONES[clave];
+
+      // Marcar la pestaña activa y enseñar el formulario solo en Equipos
+      for (const boton of pestanas.children) {
+        boton.classList.toggle('activa', boton.dataset.clave === clave);
+      }
+      seccionForm.classList.toggle('oculto', clave !== 'equipos');
+      titulo.textContent = s.titulo;
+      avisar('');
+
+      // Cabecera de la tabla
+      cabecera.innerHTML = '';
+      const filaCab = document.createElement('tr');
+      for (const [nombreColumna] of s.columnas) {
+        const th = document.createElement('th');
+        th.textContent = nombreColumna;
+        filaCab.appendChild(th);
+      }
+      cabecera.appendChild(filaCab);
+      filaUnica('Cargando…', s.columnas.length);
+
+      // Pedir los datos
+      const { data, error } = await db.from(s.tabla).select(s.select).order(s.orden);
+      if (seccionActual !== clave) return;   // el usuario ya cambió de pestaña
 
       if (error) {
-        cuerpoTabla.innerHTML = '<tr><td colspan="5">No se pudieron cargar los equipos.</td></tr>';
+        filaUnica('No se pudieron cargar los datos.', s.columnas.length);
         avisar('Error al leer: ' + error.message, 'error');
         return;
       }
-
       if (data.length === 0) {
-        cuerpoTabla.innerHTML = '<tr><td colspan="5">Todavía no hay equipos.</td></tr>';
+        filaUnica('Todavía no hay registros.', s.columnas.length);
         return;
       }
 
+      // Una fila <tr> por registro y una celda <td> por columna
       cuerpoTabla.innerHTML = '';
-      for (const equipo of data) {
+      for (const registro of data) {
         const fila = document.createElement('tr');
-        for (const valor of [equipo.nombre, equipo.categoria, equipo.temporada, equipo.competicion, equipo.tipo]) {
+        for (const [, sacarValor] of s.columnas) {
           const celda = document.createElement('td');
-          celda.textContent = valor ?? '—';   // textContent evita que se ejecute HTML escrito por un usuario
+          const valor = sacarValor(registro);
+          if (valor instanceof Node) celda.appendChild(valor);   // p. ej. un enlace
+          else celda.textContent = valor ?? '—';                 // textContent evita ejecutar HTML
           fila.appendChild(celda);
         }
         cuerpoTabla.appendChild(fila);
       }
     }
 
-    // 5.4) AÑADIR: al pulsar "Guardar", envía el nuevo equipo a Supabase
+    // 6.7) Crear un botón de pestaña por cada sección
+    for (const clave in SECCIONES) {
+      const boton = document.createElement('button');
+      boton.textContent = SECCIONES[clave].titulo;
+      boton.dataset.clave = clave;
+      boton.addEventListener('click', () => mostrarSeccion(clave));
+      pestanas.appendChild(boton);
+    }
+
+    // 6.8) AÑADIR EQUIPO: al pulsar "Guardar", envía el nuevo equipo a Supabase
     formulario.addEventListener('submit', async (evento) => {
       evento.preventDefault();          // evita que el navegador recargue la página
 
@@ -120,19 +344,18 @@
       }
 
       const { error } = await db.from('equipo').insert(datos);
-
       if (error) {
         avisar('No se pudo guardar: ' + error.message, 'error');
         return;
       }
 
-      avisar('Equipo guardado.', 'ok');
       formulario.reset();
-      cargarEquipos();                  // vuelve a leer para que aparezca el nuevo
+      await mostrarSeccion('equipos');  // vuelve a leer para que aparezca el nuevo
+      avisar('Equipo guardado.', 'ok');
     });
 
-    // 5.5) Al abrir la página, cargar los equipos
-    cargarEquipos();
+    // 6.9) Al abrir la página, mostrar Equipos
+    mostrarSeccion('equipos');
   </script>
 </body>
 </html>
