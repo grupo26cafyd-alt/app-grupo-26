@@ -926,8 +926,8 @@ function vistaEntrenamiento(id) {
         <label>Ejercicio<select name="id_ejercicio" required><option value=""></option>
           ${disponibles.map(ej => `<option value="${ej.id_ejercicio}">${esc(ej.nombre)}</option>`).join('')}</select></label>
         <label>Duración (min)<input name="duracion" type="number" min="1" required style="width:90px"></label>
-        <label>Orden<input name="orden" type="number" min="1" value="${inc.length + 1}" style="width:70px"></label>
-        <label>Repeticiones<input name="repeticiones" type="number" min="1" style="width:90px"></label>
+        <label>Orden<input name="orden" type="number" min="1" required value="${inc.length + 1}" style="width:70px"></label>
+        <label>Repeticiones<input name="repeticiones" type="number" min="1" placeholder="1" style="width:90px"></label>
         <button class="primario">Añadir</button>
       </form>
     </div>
@@ -960,8 +960,9 @@ async function anadirEjercicio(ev, idEnt) {
     id_entrenamiento: idEnt,
     id_ejercicio: Number(f.id_ejercicio.value),
     duracion: Number(f.duracion.value),
-    orden: f.orden.value ? Number(f.orden.value) : null,
-    repeticiones: f.repeticiones.value ? Number(f.repeticiones.value) : null,
+    orden: Number(f.orden.value),
+    // repeticiones es obligatoria en la tabla: si se deja vacía, se pone 1
+    repeticiones: f.repeticiones.value ? Number(f.repeticiones.value) : 1,
   };
   const { error } = await sb.from('incluye').insert(fila);
   if (error) return aviso(traducirError(error), true);
