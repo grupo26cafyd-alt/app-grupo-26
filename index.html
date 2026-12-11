@@ -1,546 +1,1034 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Club de baloncesto</title>
-
-  <!-- 1) ESTILOS: solo apariencia, no afectan al funcionamiento -->
-  <style>
-    body   { font-family: system-ui, sans-serif; max-width: 1000px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-    h1     { color: #c4500c; }
-    nav    { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.5rem; }
-    nav button        { padding: .5rem .9rem; border: 1px solid #c4500c; background: #fff; color: #c4500c; border-radius: 4px; cursor: pointer; }
-    nav button.activa { background: #c4500c; color: #fff; }
-    table  { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
-    th, td { border-bottom: 1px solid #ddd; padding: .5rem; text-align: left; }
-    th     { background: #f4f4f4; }
-    form   { display: grid; grid-template-columns: 200px 1fr; gap: .5rem 1rem; max-width: 500px; }
-    form input[type=checkbox] { justify-self: start; }
-    form button { grid-column: 2; padding: .6rem; background: #c4500c; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
-    .error  { color: #b00020; font-weight: bold; }
-    .ok     { color: #1b7f3b; font-weight: bold; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestión del equipo de baloncesto</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --naranja: #e8590c; --naranja-claro: #fff1e8; --tinta: #1d2433; --gris: #6b7280;
+    --borde: #e5e7eb; --fondo: #f6f7f9; --verde: #2f9e44; --rojo: #e03131; --blanco: #fff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fondo); color: var(--tinta); font-size: 16px; }
+  header { background: var(--tinta); color: var(--blanco); padding: 14px 24px 0; position: sticky; top: 0; z-index: 5; }
+  .marca { display: flex; align-items: center; gap: 12px; }
+  .balon { font-size: 30px; }
+  h1 { margin: 0; font-size: 22px; }
+  header small { color: #cbd5e1; }
+  .marca .cambiar { margin-left: auto; display: flex; align-items: center; gap: 8px; color: #cbd5e1; font-size: 14px; }
+  .marca .cambiar select { background: #2b3446; color: var(--blanco); border-color: #3b4558; min-width: 200px; }
+  nav { display: flex; gap: 2px; margin-top: 10px; overflow-x: auto; }
+  nav button { background: none; border: 0; color: #cbd5e1; padding: 10px 14px; cursor: pointer;
+               border-bottom: 3px solid transparent; font-size: 15px; white-space: nowrap; }
+  nav button:hover { color: var(--blanco); }
+  nav button.activo { color: var(--blanco); border-bottom-color: var(--naranja); }
+  main { max-width: 1250px; margin: 0 auto; padding: 24px; }
+  h2 { margin: 0; font-size: 24px; }
+  h3 { margin: 0 0 12px; font-size: 17px; }
+  .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .contador { background: var(--naranja-claro); color: var(--naranja); border-radius: 20px; padding: 2px 10px; font-size: 15px; vertical-align: middle; }
+  button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--borde);
+           background: var(--blanco); color: var(--tinta); cursor: pointer; }
+  button:hover { border-color: var(--gris); }
+  button.primario { background: var(--naranja); border-color: var(--naranja); color: var(--blanco); font-weight: 600; }
+  button.primario:hover { filter: brightness(.95); }
+  button.peligro { color: var(--rojo); }
+  .panel { background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+  .tabla-wrap { overflow-x: auto; background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--gris); background: #fafafa; }
+  th.calc, td.calc { background: #fff8f3; }
+  th.calc::after { content: " ƒ"; color: var(--naranja); }
+  tr:last-child td { border-bottom: 0; }
+  tfoot td { font-weight: 700; background: #fafafa; }
+  td.botones { text-align: right; }
+  td.botones button { padding: 4px 9px; font-size: 13px; }
+  .vacio, .tenue { color: var(--gris); }
+  .etq { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 13px; font-weight: 600; }
+  .etq-verde { background: #ebfbee; color: var(--verde); }
+  .etq-rojo { background: #fff5f5; color: var(--rojo); }
+  .etq-gris { background: #f1f3f5; color: var(--gris); }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .tarjeta { background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; }
+  .tarjeta span { color: var(--gris); font-size: 14px; }
+  .tarjeta b { display: block; font-size: 30px; margin-top: 4px; }
+  .tarjeta.verde b { color: var(--verde); } .tarjeta.rojo b { color: var(--rojo); }
+  .columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+  .columnas .panel { margin: 0; }
+  .marcador { display: flex; align-items: center; justify-content: center; gap: 24px; font-size: 20px; text-align: center; }
+  .marcador b { font-size: 40px; }
+  .leyenda { font-size: 13px; color: var(--gris); margin-top: 10px; }
+  input.num { width: 52px; padding: 4px; text-align: center; }
+  #tablaStats th, #tablaStats td { padding: 6px 5px; font-size: 13px; }
+  #tablaStats th { text-transform: none; }
+  .linea-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-top: 12px; }
+  .linea-form label { font-size: 13px; color: var(--gris); display: flex; flex-direction: column; gap: 3px; }
+  input, select, textarea { font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid var(--borde); border-radius: 8px; background: var(--blanco); }
+  input[type=checkbox] { width: 18px; height: 18px; }
+  dialog { border: 0; border-radius: 14px; padding: 22px; width: min(640px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(15, 20, 30, .45); }
+  .rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rejilla label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--gris); }
+  .rejilla label:has(textarea) { grid-column: 1 / -1; }
+  .acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--tinta);
+           color: var(--blanco); padding: 12px 20px; border-radius: 10px; transition: transform .25s; z-index: 50; max-width: 90vw; }
+  #toast.visible { transform: translateX(-50%) translateY(0); }
+  #toast.error { background: var(--rojo); }
+  .tarjeta.club h3 { margin-bottom: 4px; }
+  .tarjeta.club p { margin: 6px 0; }
+  .tarjeta.club.elegido { border: 2px solid var(--naranja); }
+  .video { position: relative; width: 100%; max-width: 800px; aspect-ratio: 16 / 9; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 10px; }
+  a { color: var(--naranja); }
+  @media (max-width: 600px) { .rejilla { grid-template-columns: 1fr; } main { padding: 14px; } }
+</style>
 </head>
 <body>
-  <h1>Club de baloncesto</h1>
 
-  <!-- 2) PESTAÑAS: el JavaScript crea un botón por cada sección -->
-  <nav id="pestanas"></nav>
+<header>
+  <div class="marca">
+    <span class="balon">🏀</span>
+    <div><h1 id="nombreEquipo">Mi equipo</h1><small id="subEquipo"></small></div>
+    <label class="cambiar" id="cambiarClub"></label>
+  </div>
+  <nav id="menu"></nav>
+</header>
 
-  <!-- 3) TABLA donde se pintan los registros de la pestaña elegida -->
-  <h2 id="titulo"></h2>
-  <table>
-    <thead id="cabecera"></thead>
-    <tbody id="cuerpo-tabla"></tbody>
-  </table>
-  <p id="mensaje"></p>
+<main id="app"><p class="tenue">Cargando…</p></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
 
-  <!-- 4) FORMULARIO para añadir un registro en la pestaña elegida.
-       Está vacío: el JavaScript le pone los campos de cada tabla. -->
-  <section id="seccion-formulario">
-    <h2 id="titulo-formulario"></h2>
-    <form id="formulario"></form>
-  </section>
+<script>
+// =====================================================================
+// 1. CONFIGURACIÓN DE SUPABASE  (proyecto app-grupo-26)
+//    Usad SOLO la clave pública (publishable). Nunca la secret key.
+//    Copia de la app anterior del grupo, adaptada a las tablas de
+//    supabase/migraciones/001_tablas.sql.
+// =====================================================================
+const SUPABASE_URL = 'https://pvlwkgoyyxexmxrgmcjh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n';
 
-  <!-- 5) LIBRERÍA supabase-js cargada desde un CDN (no hace falta instalar nada) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+let sb = null;          // cliente de Supabase
+const DB = {};          // copia en memoria de las 11 tablas
+let EQUIPO = null;      // nuestro equipo (tipo = 'propio')
+let vista = 'clubes';   // pestaña actual
+let idClubElegido = null; // club propio que se está viendo (se recuerda en el navegador)
+try { idClubElegido = Number(localStorage.getItem('club')) || null; } catch (e) {}
+let idDetalle = null;   // id del entrenamiento/partido abierto
 
-  <!-- 6) NUESTRO CÓDIGO -->
-  <script>
-    // 6.1) Conexión. La publishable key es PÚBLICA: puede estar aquí.
-    //      La secret key NUNCA se pone en esta página.
-    const SUPABASE_URL = 'https://pvlwkgoyyxexmxrgmcjh.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const TABLAS = ['equipo', 'jugador', 'cuerpo_tecnico', 'entrenamiento', 'ejercicio', 'incluye',
+                'asistencia', 'lesion', 'partido', 'disputa', 'estadistica'];
 
-    // 6.2) Pequeñas ayudas
-    const hoy = new Date().toISOString().slice(0, 10);   // fecha de hoy, 'AAAA-MM-DD'
+// =====================================================================
+// 2. CARGA DE DATOS
+// =====================================================================
+async function cargarTodo() {
+  const respuestas = await Promise.all(TABLAS.map(t => sb.from(t).select('*')));
+  respuestas.forEach((r, i) => {
+    if (r.error) throw new Error(`Tabla "${TABLAS[i]}": ${r.error.message}`);
+    DB[TABLAS[i]] = r.data;
+  });
+  // Club que se está viendo: SOLO el que se eligió en la pestaña Clubes.
+  // Si todavía no se ha elegido ninguno (o se borró), no se ve ningún club.
+  EQUIPO = DB.equipo.find(e => e.tipo === 'propio' && e.id_equipo === idClubElegido) || null;
+  idClubElegido = EQUIPO?.id_equipo ?? null;
+}
 
-    // Una lesión está activa si ya empezó y todavía no tiene alta real
-    function lesionActiva(l) {
-      return l.fecha_inicio <= hoy && !l.fecha_alta_real;
-    }
+async function recargar() {
+  try { await cargarTodo(); render(); }
+  catch (e) { mostrarError(e); }
+}
 
-    // Tiros: "anotados/intentados (porcentaje)", p. ej. "5/9 (56%)" -> derivado
-    function tiro(anotados, intentados) {
-      if (intentados === 0) return '0/0';
-      return anotados + '/' + intentados + ' (' + Math.round(100 * anotados / intentados) + '%)';
-    }
+// =====================================================================
+// 3. UTILIDADES
+// =====================================================================
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hoy = () => new Date().toLocaleDateString('sv');            // 'AAAA-MM-DD'
+const fmtFecha = f => f ? f.split('-').reverse().join('/') : '';
+const fmtHora = h => h ? h.slice(0, 5) : '';
 
-    // Enlace seguro: solo si la dirección empieza por http:// o https://
-    function enlace(url, texto) {
-      if (!url || !/^https?:\/\//i.test(url)) return null;
-      const a = document.createElement('a');
-      a.href = url; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = texto;
-      return a;
-    }
+function aviso(msg, error = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'visible' + (error ? ' error' : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.className = '', 4000);
+}
 
-    // 6.3) SECCIONES. Cada una dice:
-    //   tabla    -> de qué tabla de Supabase se lee
-    //   select   -> qué columnas se piden. "equipo(nombre)" trae el nombre
-    //               del equipo relacionado gracias a la clave foránea.
-    //   orden    -> por qué columna se ordena
-    //   columnas -> [cabecera, función que saca el valor de cada fila]
-    //   Los atributos DERIVADOS (estado, duración total, resultado) se
-    //   calculan aquí, no se guardan en la base de datos.
-    const SECCIONES = {
-      equipos: {
-        titulo: 'Equipos', tabla: 'equipo', orden: 'nombre',
-        select: 'nombre, categoria, temporada, competicion, tipo',
-        columnas: [
-          ['Nombre',      e => e.nombre],
-          ['Categoría',   e => e.categoria],
-          ['Temporada',   e => e.temporada],
-          ['Competición', e => e.competicion],
-          ['Tipo',        e => e.tipo],
-        ],
-      },
-      jugadores: {
-        titulo: 'Plantilla', tabla: 'jugador', orden: 'nombre',
-        select: 'dorsal, nombre, posicion, altura, peso, fecha_nacimiento, equipo(nombre), lesion(fecha_inicio, fecha_alta_real)',
-        columnas: [
-          ['Dorsal',    j => j.dorsal],
-          ['Nombre',    j => j.nombre],
-          ['Equipo',    j => j.equipo?.nombre],
-          ['Posición',  j => j.posicion],
-          ['Altura (m)',j => j.altura],
-          ['Peso (kg)', j => j.peso],
-          ['Estado',    j => j.lesion.some(lesionActiva) ? 'Lesionado' : 'Disponible'],  // derivado
-        ],
-      },
-      cuerpo: {
-        titulo: 'Cuerpo técnico', tabla: 'cuerpo_tecnico', orden: 'nombre',
-        select: 'nombre, cargo, telefono, equipo(nombre)',
-        columnas: [
-          ['Nombre',   c => c.nombre],
-          ['Cargo',    c => c.cargo],
-          ['Teléfono', c => c.telefono],
-          ['Equipo',   c => c.equipo?.nombre],
-        ],
-      },
-      entrenamientos: {
-        titulo: 'Entrenamientos', tabla: 'entrenamiento', orden: 'fecha',
-        select: 'fecha, hora, objetivo, equipo(nombre), incluye(duracion)',
-        columnas: [
-          ['Fecha',    t => t.fecha],
-          ['Hora',     t => t.hora?.slice(0, 5)],
-          ['Equipo',   t => t.equipo?.nombre],
-          ['Objetivo', t => t.objetivo],
-          ['Duración total (min)', t => t.incluye.reduce((suma, i) => suma + i.duracion, 0)],  // derivado
-        ],
-      },
-      ejercicios: {
-        titulo: 'Ejercicios', tabla: 'ejercicio', orden: 'nombre',
-        select: 'nombre, objetivo, intensidad, material, video_url',
-        columnas: [
-          ['Nombre',     x => x.nombre],
-          ['Objetivo',   x => x.objetivo],
-          ['Intensidad', x => x.intensidad],
-          ['Material',   x => x.material],
-          ['Vídeo',      x => enlace(x.video_url, 'Ver vídeo')],
-        ],
-      },
-      lesiones: {
-        titulo: 'Lesiones', tabla: 'lesion', orden: 'fecha_inicio',
-        select: 'tipo, zona, gravedad, fecha_inicio, fecha_alta_prevista, fecha_alta_real, jugador(nombre)',
-        columnas: [
-          ['Jugador',      l => l.jugador?.nombre],
-          ['Tipo',         l => l.tipo],
-          ['Zona',         l => l.zona],
-          ['Gravedad',     l => l.gravedad],
-          ['Inicio',       l => l.fecha_inicio],
-          ['Alta prevista',l => l.fecha_alta_prevista],
-          ['Alta real',    l => l.fecha_alta_real],
-        ],
-      },
-      partidos: {
-        titulo: 'Partidos', tabla: 'partido', orden: 'fecha',
-        select: 'fecha, competicion, jornada, disputa(es_local, puntos, equipo(nombre))',
-        columnas: [
-          ['Fecha',       p => p.fecha],
-          ['Competición', p => p.competicion],
-          ['Jornada',     p => p.jornada],
-          ['Local',       p => p.disputa.find(d => d.es_local)?.equipo?.nombre],
-          ['Visitante',   p => p.disputa.find(d => !d.es_local)?.equipo?.nombre],
-          ['Resultado',   p => {                                                   // derivado
-            const local = p.disputa.find(d => d.es_local);
-            const visit = p.disputa.find(d => !d.es_local);
-            if (local?.puntos == null || visit?.puntos == null) return 'Sin jugar';
-            return local.puntos + ' - ' + visit.puntos;
-          }],
-        ],
-      },
-      asistencia: {
-        titulo: 'Asistencia', tabla: 'asistencia', orden: 'id_entrenamiento',
-        select: 'presente, justificada, retraso, jugador(nombre), entrenamiento(fecha)',
-        columnas: [
-          ['Entrenamiento', a => a.entrenamiento?.fecha],
-          ['Jugador',       a => a.jugador?.nombre],
-          ['Presente',      a => a.presente ? 'Sí' : 'No'],
-          ['Justificada',   a => a.justificada ? 'Sí' : 'No'],
-          ['Retraso',       a => a.retraso ? 'Sí' : 'No'],
-        ],
-      },
-      incluye: {
-        titulo: 'Ejercicios por sesión', tabla: 'incluye', orden: 'id_entrenamiento',
-        select: 'orden, duracion, repeticiones, entrenamiento(fecha), ejercicio(nombre)',
-        columnas: [
-          ['Entrenamiento',  i => i.entrenamiento?.fecha],
-          ['Orden',          i => i.orden],
-          ['Ejercicio',      i => i.ejercicio?.nombre],
-          ['Duración (min)', i => i.duracion],
-          ['Repeticiones',   i => i.repeticiones],
-        ],
-      },
-      disputa: {
-        titulo: 'Equipos por partido', tabla: 'disputa', orden: 'id_partido',
-        select: 'es_local, puntos, partido(fecha), equipo(nombre)',
-        columnas: [
-          ['Partido',          d => d.partido?.fecha],
-          ['Equipo',           d => d.equipo?.nombre],
-          ['Local/visitante',  d => d.es_local ? 'Local' : 'Visitante'],
-          ['Puntos',           d => d.puntos],
-        ],
-      },
-      estadisticas: {
-        titulo: 'Estadísticas', tabla: 'estadistica', orden: 'id_partido',
-        select: '*, jugador(nombre), partido(fecha)',
-        columnas: [
-          ['Partido', e => e.partido?.fecha],
-          ['Jugador', e => e.jugador?.nombre],
-          ['Min',     e => e.minutos],
-          ['Puntos',  e => e.tiros_libres_anotados + 2 * e.tiros_2_anotados + 3 * e.tiros_3_anotados],  // derivado
-          ['TL',      e => tiro(e.tiros_libres_anotados, e.tiros_libres_intentados)],
-          ['T2',      e => tiro(e.tiros_2_anotados, e.tiros_2_intentados)],
-          ['T3',      e => tiro(e.tiros_3_anotados, e.tiros_3_intentados)],
-          ['Reb',     e => e.rebotes],
-          ['Ast',     e => e.asistencias],
-          ['Rob',     e => e.robos],
-          ['Tap',     e => e.tapones],
-          ['Pér',     e => e.perdidas],
-          ['Fal',     e => e.faltas],
-        ],
-      },
+function traducirError(err) {
+  const m = {
+    '23505': 'Ya existe un registro con esos datos (valor duplicado).',
+    '23503': 'No se puede: está relacionado con otros datos.',
+    '23502': 'Falta un campo obligatorio.',
+    '23514': 'Algún valor no cumple las reglas de la base de datos.',
+    '42501': 'Sin permiso. Revisa las políticas RLS en Supabase.',
+  };
+  return (m[err.code] || '') + ' ' + (err.message || '');
+}
+
+function mostrarError(e) {
+  $('#app').innerHTML = `<div class="panel"><h3>No se han podido cargar los datos</h3>
+    <p>${esc(e.message)}</p>
+    <p class="tenue">Comprueba SUPABASE_URL y SUPABASE_KEY, que has ejecutado schema.sql y las políticas RLS.</p></div>`;
+}
+
+function etiqueta(texto) {
+  const color = { Disponible: 'verde', Victoria: 'verde', Recuperada: 'verde', Presente: 'verde',
+                  Lesionado: 'rojo', Derrota: 'rojo', Activa: 'rojo' }[texto] || 'gris';
+  return `<span class="etq etq-${color}">${esc(texto)}</span>`;
+}
+
+const misJugadores = () => DB.jugador
+  .filter(j => j.id_equipo === EQUIPO?.id_equipo)
+  .sort((a, b) => (a.dorsal ?? 999) - (b.dorsal ?? 999));
+const nombreJugador = id => DB.jugador.find(j => j.id_jugador === id)?.nombre || '¿?';
+const nombreEquipo = id => DB.equipo.find(e => e.id_equipo === id)?.nombre || '¿?';
+const nombreEjercicio = id => DB.ejercicio.find(e => e.id_ejercicio === id)?.nombre || '¿?';
+
+// =====================================================================
+// 4. ATRIBUTOS DERIVADOS: NO se guardan en la base de datos, se calculan
+// =====================================================================
+
+// Estado del jugador: lesionado si tiene una lesión que ya empezó y cuya alta
+// (real si existe, si no la prevista) todavía no ha llegado.
+// Si no tiene ninguna fecha de alta, se considera que sigue lesionado.
+function lesionActiva(idJugador) {
+  const h = hoy();
+  return DB.lesion.find(l => {
+    const alta = l.fecha_alta_real || l.fecha_alta_prevista;
+    return l.id_jugador === idJugador && l.fecha_inicio <= h && (!alta || alta > h);
+  });
+}
+const estadoJugador = id => lesionActiva(id) ? 'Lesionado' : 'Disponible';
+
+function edad(fecha) {
+  if (!fecha) return '';
+  const n = new Date(fecha), h = new Date();
+  let e = h.getFullYear() - n.getFullYear();
+  if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) e--;
+  return e;
+}
+
+// Puntos = tiros libres + 2·tiros de 2 + 3·tiros de 3
+const puntos = s => (s.tiros_libres_anotados || 0) + 2 * (s.tiros_2_anotados || 0) + 3 * (s.tiros_3_anotados || 0);
+const porcentaje = (anotados, intentados) => intentados ? Math.round(100 * anotados / intentados) + '%' : '—';
+
+// Duración total del entrenamiento = suma de las duraciones de incluye
+const duracionTotal = idEnt => DB.incluye.filter(x => x.id_entrenamiento === idEnt).reduce((s, x) => s + (x.duracion || 0), 0);
+
+// Las 2 filas de disputa de un partido: la nuestra y la del rival
+function disputasDe(idPartido) {
+  const d = DB.disputa.filter(x => x.id_partido === idPartido);
+  return { propio: d.find(x => x.id_equipo === EQUIPO.id_equipo), rival: d.find(x => x.id_equipo !== EQUIPO.id_equipo) };
+}
+
+// Ganador: se calcula comparando los puntos de disputa
+function resultado(idPartido) {
+  const { propio, rival } = disputasDe(idPartido);
+  if (!propio || !rival || propio.puntos == null || rival.puntos == null) return 'Pendiente';
+  return propio.puntos > rival.puntos ? 'Victoria' : propio.puntos < rival.puntos ? 'Derrota' : 'Empate';
+}
+
+// Estadísticas acumuladas de un jugador (totales y medias por partido)
+function statsJugador(idJugador) {
+  const filas = DB.estadistica.filter(e => e.id_jugador === idJugador);
+  const total = { puntos: 0 };
+  STATS.forEach(([c]) => total[c] = 0);
+  filas.forEach(s => { STATS.forEach(([c]) => total[c] += s[c] || 0); total.puntos += puntos(s); });
+  const pj = filas.length;
+  return { filas, pj, total, media: c => pj ? (total[c] / pj).toFixed(1) : '—' };
+}
+
+const partidosPropios = () => DB.partido
+  .filter(p => DB.disputa.some(d => d.id_partido === p.id_partido && d.id_equipo === EQUIPO.id_equipo))
+  .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+// =====================================================================
+// 5. DEFINICIÓN DE LAS PANTALLAS SENCILLAS (una entrada por tabla)
+//    Para añadir un campo: crear la columna en Supabase y añadir una línea en "campos".
+//    Para añadir una columna calculada: añadir una línea en "calculadas".
+// =====================================================================
+const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-pívot', 'Pívot'];
+const INTENSIDADES = ['Baja', 'Media', 'Alta'];
+const GRAVEDADES = ['Leve', 'Moderada', 'Grave'];
+
+const ENTIDADES = {
+  jugador: {
+    titulo: 'Plantilla', singular: 'jugador', tabla: 'jugador', pk: 'id_jugador', delEquipo: true,
+    filas: () => misJugadores(),
+    campos: [
+      { col: 'dorsal', label: 'Dorsal', tipo: 'number' },
+      { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
+      { col: 'posicion', label: 'Posición', tipo: 'select', opciones: POSICIONES },
+      { col: 'dni', label: 'DNI', tipo: 'text', enTabla: false },
+      { col: 'fecha_nacimiento', label: 'Fecha nacimiento', tipo: 'date', enTabla: false },
+      { col: 'altura', label: 'Altura (m)', tipo: 'number', paso: '0.01' },
+      { col: 'peso', label: 'Peso (kg)', tipo: 'number', paso: '0.1' },
+    ],
+    calculadas: [
+      { label: 'Edad', valor: j => edad(j.fecha_nacimiento) },
+      { label: 'Estado', valor: j => etiqueta(estadoJugador(j.id_jugador)) },
+      { label: 'PJ', valor: j => statsJugador(j.id_jugador).pj },
+      { label: 'Pts/p', valor: j => statsJugador(j.id_jugador).media('puntos') },
+      { label: 'Reb/p', valor: j => statsJugador(j.id_jugador).media('rebotes') },
+      { label: 'Asist/p', valor: j => statsJugador(j.id_jugador).media('asistencias') },
+    ],
+    acciones: [{ texto: 'Ficha', fn: j => `irA('jugador', ${j.id_jugador})` }],
+  },
+
+  cuerpo_tecnico: {
+    titulo: 'Cuerpo técnico', singular: 'miembro', tabla: 'cuerpo_tecnico', pk: 'id_cuerpo_tecnico', delEquipo: true,
+    filas: () => DB.cuerpo_tecnico.filter(c => c.id_equipo === EQUIPO.id_equipo),
+    campos: [
+      { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
+      { col: 'cargo', label: 'Cargo', tipo: 'text' },
+      { col: 'dni', label: 'DNI', tipo: 'text' },
+      { col: 'telefono', label: 'Teléfono', tipo: 'tel' },
+    ],
+  },
+
+  entrenamiento: {
+    titulo: 'Entrenamientos', singular: 'entrenamiento', tabla: 'entrenamiento', pk: 'id_entrenamiento', delEquipo: true,
+    filas: () => DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo)
+      .sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || ''))),
+    campos: [
+      { col: 'fecha', label: 'Fecha', tipo: 'date', req: true, defecto: hoy },
+      { col: 'hora', label: 'Hora', tipo: 'time' },
+      { col: 'objetivo', label: 'Objetivo', tipo: 'text' },
+      { col: 'valoracion_cuerpo_tecnico', label: 'Valoración del cuerpo técnico', tipo: 'textarea' },
+    ],
+    calculadas: [
+      { label: 'Duración total', valor: e => duracionTotal(e.id_entrenamiento) + ' min' },
+      { label: 'Asistencia', valor: e => {
+          const a = DB.asistencia.filter(x => x.id_entrenamiento === e.id_entrenamiento);
+          return a.length ? `${a.filter(x => x.presente).length}/${a.length}` : '—';
+        } },
+    ],
+    acciones: [{ texto: 'Abrir', fn: e => `irA('entrenamiento', ${e.id_entrenamiento})` }],
+  },
+
+  ejercicio: {
+    titulo: 'Catálogo de ejercicios', singular: 'ejercicio', tabla: 'ejercicio', pk: 'id_ejercicio',
+    filas: () => [...DB.ejercicio].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    campos: [
+      { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
+      { col: 'objetivo', label: 'Objetivo', tipo: 'text' },
+      { col: 'intensidad', label: 'Intensidad', tipo: 'select', opciones: INTENSIDADES },
+      { col: 'material', label: 'Material', tipo: 'text' },
+      { col: 'video_url', label: 'Vídeo explicativo (enlace de YouTube, Vimeo o .mp4)', tipo: 'url' },
+      { col: 'descripcion', label: 'Descripción', tipo: 'textarea' },
+    ],
+    calculadas: [
+      { label: 'Usado en', valor: e => DB.incluye.filter(x => x.id_ejercicio === e.id_ejercicio).length + ' sesiones' },
+    ],
+    acciones: [{ texto: 'Abrir', fn: e => `irA('ejercicio', ${e.id_ejercicio})` }],
+  },
+
+  // Clubes propios: misma tabla equipo, pero siempre con tipo = 'propio'
+  club: {
+    titulo: 'Clubes', singular: 'club', tabla: 'equipo', pk: 'id_equipo', fijos: { tipo: 'propio' },
+    filas: () => DB.equipo.filter(e => e.tipo === 'propio'),
+    campos: [
+      { col: 'nombre', label: 'Nombre del club', tipo: 'text', req: true },
+      { col: 'categoria', label: 'Categoría', tipo: 'text' },
+      { col: 'temporada', label: 'Temporada', tipo: 'text', defecto: '2026-27' },
+    ],
+  },
+
+  lesion: {
+    titulo: 'Lesiones', singular: 'lesión', tabla: 'lesion', pk: 'id_lesion',
+    filas: () => DB.lesion.filter(l => misJugadores().some(j => j.id_jugador === l.id_jugador))
+      .sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio)),
+    campos: [
+      { col: 'id_jugador', label: 'Jugador', tipo: 'jugador', req: true },
+      { col: 'tipo', label: 'Tipo', tipo: 'text', req: true },
+      { col: 'zona', label: 'Zona', tipo: 'text' },
+      { col: 'gravedad', label: 'Gravedad', tipo: 'select', opciones: GRAVEDADES },
+      { col: 'fecha_inicio', label: 'Fecha inicio', tipo: 'date', req: true, defecto: hoy },
+      { col: 'fecha_alta_prevista', label: 'Alta prevista', tipo: 'date', req: true },
+      { col: 'fecha_alta_real', label: 'Alta real', tipo: 'date' },
+    ],
+    calculadas: [
+      { label: 'Días de baja', valor: l => Math.round((new Date(l.fecha_alta_real || l.fecha_alta_prevista || hoy()) - new Date(l.fecha_inicio)) / 86400000) },
+      { label: 'Situación', valor: l => etiqueta(lesionActiva(l.id_jugador)?.id_lesion === l.id_lesion ? 'Activa' : 'Recuperada') },
+    ],
+  },
+
+  equipo: {
+    titulo: 'Equipos (propio y rivales)', singular: 'equipo', tabla: 'equipo', pk: 'id_equipo',
+    filas: () => [...DB.equipo].sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre)),
+    campos: [
+      { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
+      { col: 'categoria', label: 'Categoría', tipo: 'text' },
+      { col: 'temporada', label: 'Temporada', tipo: 'text', defecto: '2026-27' },
+      { col: 'competicion', label: 'Competición', tipo: 'text' },
+      { col: 'tipo', label: 'Tipo', tipo: 'select', opciones: ['propio', 'rival'], req: true },
+    ],
+  },
+};
+
+// =====================================================================
+// 6. COMPONENTES GENÉRICOS: tabla + formulario + borrar
+// =====================================================================
+function mostrar(c, v) {
+  if (v == null || v === '') return '<span class="tenue">—</span>';
+  if (c.tipo === 'date') return fmtFecha(v);
+  if (c.tipo === 'time') return fmtHora(v);
+  if (c.tipo === 'jugador') return esc(nombreJugador(v));
+  if (c.tipo === 'checkbox') return v ? 'Sí' : 'No';
+  if (c.tipo === 'url') return `<a href="${esc(v)}" target="_blank" rel="noopener">▶ Ver</a>`;
+  if (c.tipo === 'textarea') return esc(String(v).length > 40 ? String(v).slice(0, 40) + '…' : v);
+  return esc(v);
+}
+
+function vistaEntidad(ent) {
+  const cfg = ENTIDADES[ent];
+  const filas = cfg.filas();
+  const calc = cfg.calculadas || [];
+  const cols = cfg.campos.filter(c => c.enTabla !== false);   // campos que se ven en la tabla
+  const ncol = cols.length + calc.length + 1;
+  return `
+    <div class="cabecera">
+      <h2>${cfg.titulo} <span class="contador">${filas.length}</span></h2>
+      <button class="primario" onclick="abrirFormulario('${ent}')">+ Añadir ${cfg.singular}</button>
+    </div>
+    <div class="tabla-wrap"><table>
+      <thead><tr>
+        ${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}
+        ${calc.map(c => `<th class="calc" title="Calculado, no se guarda en la BD">${esc(c.label)}</th>`).join('')}
+        <th></th>
+      </tr></thead>
+      <tbody>
+        ${filas.map(f => `<tr>
+          ${cols.map(c => `<td>${mostrar(c, f[c.col])}</td>`).join('')}
+          ${calc.map(c => `<td class="calc">${c.valor(f)}</td>`).join('')}
+          <td class="botones">
+            ${(cfg.acciones || []).map(a => `<button onclick="${a.fn(f)}">${a.texto}</button>`).join(' ')}
+            <button onclick="abrirFormulario('${ent}', ${f[cfg.pk]})">Editar</button>
+            <button class="peligro" onclick="borrar('${ent}', ${f[cfg.pk]})">Borrar</button>
+          </td></tr>`).join('') || `<tr><td colspan="${ncol}" class="vacio">Sin datos todavía</td></tr>`}
+      </tbody>
+    </table></div>`;
+}
+
+function campoHTML(c, v) {
+  const req = c.req ? 'required' : '';
+  let input;
+  if (c.tipo === 'select') {
+    input = `<select name="${c.col}" ${req}><option value=""></option>
+      ${c.opciones.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  } else if (c.tipo === 'jugador') {
+    input = `<select name="${c.col}" ${req}><option value=""></option>
+      ${misJugadores().map(j => `<option value="${j.id_jugador}" ${j.id_jugador === v ? 'selected' : ''}>${esc((j.dorsal ?? '') + ' · ' + j.nombre)}</option>`).join('')}</select>`;
+  } else if (c.tipo === 'textarea') {
+    input = `<textarea name="${c.col}" rows="3" ${req}>${esc(v)}</textarea>`;
+  } else if (c.tipo === 'checkbox') {
+    input = `<input type="checkbox" name="${c.col}" ${v ? 'checked' : ''}>`;
+  } else {
+    const valor = c.tipo === 'time' ? fmtHora(v) : v;
+    input = `<input type="${c.tipo}" name="${c.col}" value="${esc(valor)}" ${c.paso ? `step="${c.paso}"` : ''} ${req}>`;
+  }
+  return `<label>${esc(c.label)}${c.req ? ' *' : ''}${input}</label>`;
+}
+
+function leerFormulario(form, campos) {
+  const d = {};
+  for (const c of campos) {
+    const el = form.elements[c.col];
+    if (c.tipo === 'checkbox') d[c.col] = el.checked;
+    else if (el.value === '') d[c.col] = null;
+    else if (c.tipo === 'number' || c.tipo === 'jugador') d[c.col] = Number(el.value);
+    else d[c.col] = el.value.trim();
+  }
+  return d;
+}
+
+const cerrarDialogo = () => $('#dlg').close();
+
+function abrirFormulario(ent, id = null) {
+  const cfg = ENTIDADES[ent];
+  const fila = id != null ? DB[cfg.tabla].find(f => f[cfg.pk] === id) : null;
+  const valorInicial = c => fila ? fila[c.col] : (typeof c.defecto === 'function' ? c.defecto() : c.defecto);
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form id="frm">
+      <h3>${fila ? 'Editar' : 'Nuevo'} ${cfg.singular}</h3>
+      <div class="rejilla">${cfg.campos.map(c => campoHTML(c, valorInicial(c))).join('')}</div>
+      <div class="acciones">
+        <button type="button" onclick="cerrarDialogo()">Cancelar</button>
+        <button class="primario">Guardar</button>
+      </div></form>`;
+  $('#frm').onsubmit = async ev => {
+    ev.preventDefault();
+    const datos = leerFormulario(ev.target, cfg.campos);
+    if (cfg.delEquipo) datos.id_equipo = EQUIPO.id_equipo;
+    if (cfg.fijos) Object.assign(datos, cfg.fijos);
+    const { error } = fila
+      ? await sb.from(cfg.tabla).update(datos).eq(cfg.pk, id)
+      : await sb.from(cfg.tabla).insert(datos);
+    if (error) return aviso(traducirError(error), true);
+    cerrarDialogo();
+    aviso('Guardado ✓');
+    await recargar();
+  };
+  dlg.showModal();
+}
+
+async function borrar(ent, id) {
+  const cfg = ENTIDADES[ent];
+  if (!confirm(`¿Borrar este ${cfg.singular}?`)) return;
+  const { error } = await sb.from(cfg.tabla).delete().eq(cfg.pk, id);
+  if (error) return aviso(traducirError(error), true);
+  aviso('Borrado');
+  await recargar();
+}
+
+// =====================================================================
+// 7. VISTA INICIO
+// =====================================================================
+const tarjeta = (titulo, valor, clase = '') => `<div class="tarjeta ${clase}"><span>${titulo}</span><b>${valor}</b></div>`;
+
+function textoPartido(p) {
+  const { propio, rival } = disputasDe(p.id_partido);
+  if (!propio || !rival) return esc('Partido incompleto');
+  const [loc, vis] = propio.es_local ? [propio, rival] : [rival, propio];
+  return `${esc(nombreEquipo(loc.id_equipo))} <b>${loc.puntos ?? '–'}</b> – <b>${vis.puntos ?? '–'}</b> ${esc(nombreEquipo(vis.id_equipo))}`;
+}
+
+function vistaInicio() {
+  const h = hoy();
+  const jug = misJugadores();
+  const lesionados = jug.filter(j => estadoJugador(j.id_jugador) === 'Lesionado');
+  const partidos = partidosPropios();
+  const jugados = partidos.filter(p => resultado(p.id_partido) !== 'Pendiente');
+  const victorias = jugados.filter(p => resultado(p.id_partido) === 'Victoria').length;
+  const derrotas = jugados.filter(p => resultado(p.id_partido) === 'Derrota').length;
+  const ultimo = jugados[jugados.length - 1];
+  const proximo = partidos.find(p => p.fecha >= h && resultado(p.id_partido) === 'Pendiente');
+  const proxEnt = DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo && e.fecha >= h)
+    .sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0];
+  const anotadores = jug.map(j => {
+    const s = DB.estadistica.filter(e => e.id_jugador === j.id_jugador);
+    const pts = s.reduce((a, e) => a + puntos(e), 0);
+    return { j, pj: s.length, pts, media: s.length ? pts / s.length : 0 };
+  }).filter(x => x.pj).sort((a, b) => b.pts - a.pts).slice(0, 5);
+
+  return `
+    <div class="tarjetas">
+      ${tarjeta('Jugadores', jug.length)}
+      ${tarjeta('Disponibles', jug.length - lesionados.length, 'verde')}
+      ${tarjeta('Lesionados', lesionados.length, 'rojo')}
+      ${tarjeta('Balance', `${victorias}V – ${derrotas}D`)}
+    </div>
+    <div class="columnas">
+      <section class="panel"><h3>Próximo entrenamiento</h3>
+        ${proxEnt ? `<p><b>${fmtFecha(proxEnt.fecha)}</b> ${fmtHora(proxEnt.hora)} · ${esc(proxEnt.objetivo || '')}</p>
+          <p class="tenue">${duracionTotal(proxEnt.id_entrenamiento)} min planificados</p>
+          <button onclick="irA('entrenamiento', ${proxEnt.id_entrenamiento})">Ver sesión</button>`
+        : '<p class="tenue">No hay entrenamientos programados.</p>'}
+      </section>
+      <section class="panel"><h3>Partidos</h3>
+        ${ultimo ? `<p>Último (${fmtFecha(ultimo.fecha)}): ${textoPartido(ultimo)} ${etiqueta(resultado(ultimo.id_partido))}</p>` : '<p class="tenue">Aún no se ha jugado ningún partido.</p>'}
+        ${proximo ? `<p>Próximo (${fmtFecha(proximo.fecha)}): ${textoPartido(proximo)}</p>` : ''}
+        <button onclick="irA('partido')">Ver partidos</button>
+      </section>
+      <section class="panel"><h3>Máximos anotadores</h3>
+        ${anotadores.length ? `<table><thead><tr><th>Jugador</th><th>PJ</th><th class="calc">Puntos</th><th class="calc">Media</th></tr></thead><tbody>
+          ${anotadores.map(a => `<tr><td>${esc(a.j.nombre)}</td><td>${a.pj}</td><td class="calc">${a.pts}</td><td class="calc">${a.media.toFixed(1)}</td></tr>`).join('')}
+          </tbody></table>` : '<p class="tenue">Sin estadísticas todavía.</p>'}
+      </section>
+      <section class="panel"><h3>Enfermería</h3>
+        ${lesionados.length ? lesionados.map(j => {
+          const l = lesionActiva(j.id_jugador);
+          return `<p>${etiqueta('Lesionado')} <b>${esc(j.nombre)}</b> · ${esc(l.tipo)} ${l.zona ? '(' + esc(l.zona) + ')' : ''}<br>
+            <span class="tenue">Alta prevista: ${fmtFecha(l.fecha_alta_prevista)}</span></p>`;
+        }).join('') : '<p class="tenue">Toda la plantilla está disponible.</p>'}
+      </section>
+    </div>`;
+}
+
+// =====================================================================
+// 8. DETALLE DE ENTRENAMIENTO: ejercicios (incluye) + asistencia
+// =====================================================================
+function vistaEntrenamiento(id) {
+  const e = DB.entrenamiento.find(x => x.id_entrenamiento === id);
+  if (!e) return '<p>Entrenamiento no encontrado.</p>';
+  const inc = DB.incluye.filter(x => x.id_entrenamiento === id).sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99));
+  const disponibles = DB.ejercicio.filter(ej => !inc.some(x => x.id_ejercicio === ej.id_ejercicio));
+  const asis = DB.asistencia.filter(a => a.id_entrenamiento === id);
+
+  return `
+    <div class="cabecera">
+      <h2><button onclick="irA('entrenamiento')">←</button> Entrenamiento ${fmtFecha(e.fecha)} ${fmtHora(e.hora)}</h2>
+      <button onclick="abrirFormulario('entrenamiento', ${id})">Editar datos</button>
+    </div>
+    <div class="panel">
+      <p><b>Objetivo:</b> ${esc(e.objetivo || '—')}</p>
+      <p><b>Valoración del cuerpo técnico:</b> ${esc(e.valoracion_cuerpo_tecnico || '—')}</p>
+    </div>
+
+    <div class="panel"><h3>Ejercicios de la sesión</h3>
+      <div class="tabla-wrap"><table>
+        <thead><tr><th>Orden</th><th>Ejercicio</th><th>Intensidad</th><th>Duración</th><th>Repeticiones</th><th></th></tr></thead>
+        <tbody>${inc.map(x => {
+          const ej = DB.ejercicio.find(y => y.id_ejercicio === x.id_ejercicio) || {};
+          return `<tr><td>${x.orden ?? '—'}</td><td><a href="#" onclick="irA('ejercicio', ${x.id_ejercicio}); return false">${esc(ej.nombre)}</a>${ej.video_url ? ' ▶' : ''}</td><td>${esc(ej.intensidad || '—')}</td>
+            <td>${x.duracion} min</td><td>${x.repeticiones ?? '—'}</td>
+            <td class="botones"><button class="peligro" onclick="quitarEjercicio(${id}, ${x.id_ejercicio})">Quitar</button></td></tr>`;
+        }).join('') || '<tr><td colspan="6" class="vacio">Sin ejercicios todavía</td></tr>'}</tbody>
+        <tfoot><tr><td colspan="3">Duración total (calculada)</td><td class="calc">${duracionTotal(id)} min</td><td colspan="2"></td></tr></tfoot>
+      </table></div>
+      <form class="linea-form" onsubmit="anadirEjercicio(event, ${id})">
+        <label>Ejercicio<select name="id_ejercicio" required><option value=""></option>
+          ${disponibles.map(ej => `<option value="${ej.id_ejercicio}">${esc(ej.nombre)}</option>`).join('')}</select></label>
+        <label>Duración (min)<input name="duracion" type="number" min="1" required style="width:90px"></label>
+        <label>Orden<input name="orden" type="number" min="1" value="${inc.length + 1}" style="width:70px"></label>
+        <label>Repeticiones<input name="repeticiones" type="number" min="1" style="width:90px"></label>
+        <button class="primario">Añadir</button>
+      </form>
+    </div>
+
+    <div class="panel"><h3>Asistencia</h3>
+      <div class="tabla-wrap"><table>
+        <thead><tr><th>Dorsal</th><th>Jugador</th><th class="calc">Estado</th><th>Presente</th><th>Justificada</th><th>Retraso</th></tr></thead>
+        <tbody>${misJugadores().map(j => {
+          const a = asis.find(x => x.id_jugador === j.id_jugador);
+          const lesionado = estadoJugador(j.id_jugador) === 'Lesionado';
+          const presente = a ? a.presente : !lesionado;
+          const justificada = a ? a.justificada : lesionado;
+          return `<tr data-asis="${j.id_jugador}"><td>${j.dorsal ?? ''}</td><td>${esc(j.nombre)}</td>
+            <td class="calc">${etiqueta(estadoJugador(j.id_jugador))}</td>
+            <td><input type="checkbox" name="presente" ${presente ? 'checked' : ''}></td>
+            <td><input type="checkbox" name="justificada" ${justificada ? 'checked' : ''}></td>
+            <td><input type="checkbox" name="retraso" ${a?.retraso ? 'checked' : ''}></td></tr>`;
+        }).join('')}</tbody>
+      </table></div>
+      <p class="leyenda">${asis.length ? `Registrada: ${asis.filter(a => a.presente).length} de ${asis.length} presentes.` : 'Asistencia aún sin registrar (valores propuestos).'}
+        "Justificada" solo cuenta si no vino y "Retraso" solo si vino.</p>
+      <button class="primario" onclick="guardarAsistencia(${id})">Guardar asistencia</button>
+    </div>`;
+}
+
+async function anadirEjercicio(ev, idEnt) {
+  ev.preventDefault();
+  const f = ev.target.elements;
+  const fila = {
+    id_entrenamiento: idEnt,
+    id_ejercicio: Number(f.id_ejercicio.value),
+    duracion: Number(f.duracion.value),
+    orden: f.orden.value ? Number(f.orden.value) : null,
+    repeticiones: f.repeticiones.value ? Number(f.repeticiones.value) : null,
+  };
+  const { error } = await sb.from('incluye').insert(fila);
+  if (error) return aviso(traducirError(error), true);
+  aviso('Ejercicio añadido ✓');
+  await recargar();
+}
+
+async function quitarEjercicio(idEnt, idEj) {
+  const { error } = await sb.from('incluye').delete().eq('id_entrenamiento', idEnt).eq('id_ejercicio', idEj);
+  if (error) return aviso(traducirError(error), true);
+  await recargar();
+}
+
+async function guardarAsistencia(idEnt) {
+  const filas = [...document.querySelectorAll('tr[data-asis]')].map(tr => {
+    const presente = tr.querySelector('[name=presente]').checked;
+    return {
+      id_jugador: Number(tr.dataset.asis),
+      id_entrenamiento: idEnt,
+      presente,
+      // Reglas de la tabla: solo se justifica una falta y solo llega tarde quien vino
+      justificada: !presente && tr.querySelector('[name=justificada]').checked,
+      retraso: presente && tr.querySelector('[name=retraso]').checked,
     };
+  });
+  const { error } = await sb.from('asistencia').upsert(filas, { onConflict: 'id_jugador,id_entrenamiento' });
+  if (error) return aviso(traducirError(error), true);
+  aviso('Asistencia guardada ✓');
+  await recargar();
+}
 
-    // 6.4) FORMULARIOS: los campos para AÑADIR en cada pestaña.
-    //   col         -> nombre de la columna en la tabla (lo que se envía)
-    //   etiqueta    -> texto que ve el usuario
-    //   tipo        -> texto, numero, fecha, hora, url, si_no, opciones o ref
-    //   obligatorio -> true si no se puede dejar vacío
-    //   ref         -> para claves foráneas: un desplegable con los registros
-    //                  de otra tabla. Se ve un texto, pero se envía el id.
-    const REF_EQUIPO  = { tabla: 'equipo',  id: 'id_equipo',  select: 'id_equipo, nombre',  orden: 'nombre', texto: r => r.nombre };
-    const REF_JUGADOR = { tabla: 'jugador', id: 'id_jugador', select: 'id_jugador, nombre, dorsal, equipo(nombre)', orden: 'nombre',
-                          texto: r => r.nombre + (r.dorsal != null ? ' #' + r.dorsal : '') + ' · ' + (r.equipo?.nombre ?? '') };
-    const REF_ENTRENAMIENTO = { tabla: 'entrenamiento', id: 'id_entrenamiento', select: 'id_entrenamiento, fecha, hora, equipo(nombre)', orden: 'fecha',
-                          texto: r => r.fecha + (r.hora ? ' ' + r.hora.slice(0, 5) : '') + ' · ' + (r.equipo?.nombre ?? '') };
-    const REF_EJERCICIO = { tabla: 'ejercicio', id: 'id_ejercicio', select: 'id_ejercicio, nombre', orden: 'nombre', texto: r => r.nombre };
-    const REF_PARTIDO = { tabla: 'partido', id: 'id_partido', select: 'id_partido, fecha, disputa(es_local, equipo(nombre))', orden: 'fecha',
-                          texto: r => {
-                            const local = r.disputa.find(d => d.es_local)?.equipo?.nombre ?? '?';
-                            const visit = r.disputa.find(d => !d.es_local)?.equipo?.nombre ?? '?';
-                            return r.fecha + ' · ' + local + ' vs ' + visit;
-                          } };
+// =====================================================================
+// 9. PARTIDOS: lista, formulario (partido + 2 filas de disputa) y estadísticas
+// =====================================================================
+function vistaPartidos() {
+  const partidos = [...partidosPropios()].reverse();
+  return `
+    <div class="cabecera">
+      <h2>Partidos <span class="contador">${partidos.length}</span></h2>
+      <button class="primario" onclick="abrirFormPartido()">+ Añadir partido</button>
+    </div>
+    <div class="tabla-wrap"><table>
+      <thead><tr><th>Fecha</th><th>Competición</th><th>Jornada</th><th>Rival</th><th>Jugamos</th><th>Marcador</th><th class="calc">Resultado</th><th></th></tr></thead>
+      <tbody>${partidos.map(p => {
+        const { propio, rival } = disputasDe(p.id_partido);
+        return `<tr><td>${fmtFecha(p.fecha)}</td><td>${esc(p.competicion || '—')}</td><td>${p.jornada ?? '—'}</td>
+          <td>${rival ? esc(nombreEquipo(rival.id_equipo)) : '—'}</td><td>${propio ? (propio.es_local ? 'local' : 'visitante') : '—'}</td>
+          <td>${propio?.puntos ?? '–'} – ${rival?.puntos ?? '–'}</td>
+          <td class="calc">${etiqueta(resultado(p.id_partido))}</td>
+          <td class="botones"><button onclick="irA('partido', ${p.id_partido})">Estadísticas</button>
+            <button onclick="abrirFormPartido(${p.id_partido})">Editar</button>
+            <button class="peligro" onclick="borrarPartido(${p.id_partido})">Borrar</button></td></tr>`;
+      }).join('') || '<tr><td colspan="8" class="vacio">Sin partidos todavía</td></tr>'}</tbody>
+    </table></div>`;
+}
 
-    const FORMULARIOS = {
-      equipos: [
-        { col: 'nombre',      etiqueta: 'Nombre',      tipo: 'texto', obligatorio: true },
-        { col: 'categoria',   etiqueta: 'Categoría',   tipo: 'texto' },
-        { col: 'temporada',   etiqueta: 'Temporada',   tipo: 'texto' },
-        { col: 'competicion', etiqueta: 'Competición', tipo: 'texto' },
-        { col: 'tipo',        etiqueta: 'Tipo',        tipo: 'opciones', opciones: ['propio', 'rival'] },
-      ],
-      jugadores: [
-        { col: 'id_equipo',        etiqueta: 'Equipo',     tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
-        { col: 'nombre',           etiqueta: 'Nombre',     tipo: 'texto', obligatorio: true },
-        { col: 'dni',              etiqueta: 'DNI',        tipo: 'texto' },
-        { col: 'fecha_nacimiento', etiqueta: 'Fecha de nacimiento', tipo: 'fecha' },
-        { col: 'altura',           etiqueta: 'Altura (m)', tipo: 'numero', min: 1, max: 2.5, paso: 0.01 },
-        { col: 'peso',             etiqueta: 'Peso (kg)',  tipo: 'numero', min: 30, max: 200, paso: 0.1 },
-        { col: 'posicion',         etiqueta: 'Posición',   tipo: 'opciones', opciones: ['', 'base', 'escolta', 'alero', 'ala-pívot', 'pívot'] },
-        { col: 'dorsal',           etiqueta: 'Dorsal',     tipo: 'numero', min: 0, max: 99 },
-      ],
-      cuerpo: [
-        { col: 'id_equipo', etiqueta: 'Equipo',   tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
-        { col: 'nombre',    etiqueta: 'Nombre',   tipo: 'texto', obligatorio: true },
-        { col: 'dni',       etiqueta: 'DNI',      tipo: 'texto' },
-        { col: 'cargo',     etiqueta: 'Cargo',    tipo: 'texto' },
-        { col: 'telefono',  etiqueta: 'Teléfono', tipo: 'texto' },
-      ],
-      entrenamientos: [
-        { col: 'id_equipo', etiqueta: 'Equipo',   tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
-        { col: 'fecha',     etiqueta: 'Fecha',    tipo: 'fecha', obligatorio: true },
-        { col: 'hora',      etiqueta: 'Hora',     tipo: 'hora' },
-        { col: 'objetivo',  etiqueta: 'Objetivo', tipo: 'texto' },
-        { col: 'valoracion_cuerpo_tecnico', etiqueta: 'Valoración del cuerpo técnico', tipo: 'texto' },
-      ],
-      ejercicios: [
-        { col: 'nombre',      etiqueta: 'Nombre',      tipo: 'texto', obligatorio: true },
-        { col: 'descripcion', etiqueta: 'Descripción', tipo: 'texto' },
-        { col: 'objetivo',    etiqueta: 'Objetivo',    tipo: 'texto' },
-        { col: 'intensidad',  etiqueta: 'Intensidad',  tipo: 'opciones', opciones: ['', 'baja', 'media', 'alta'] },
-        { col: 'material',    etiqueta: 'Material',    tipo: 'texto' },
-        { col: 'video_url',   etiqueta: 'Vídeo (YouTube, Vimeo o mp4)', tipo: 'url' },
-      ],
-      lesiones: [
-        { col: 'id_jugador',          etiqueta: 'Jugador',       tipo: 'ref', ref: REF_JUGADOR, obligatorio: true },
-        { col: 'tipo',                etiqueta: 'Tipo',          tipo: 'texto', obligatorio: true },
-        { col: 'zona',                etiqueta: 'Zona',          tipo: 'texto' },
-        { col: 'gravedad',            etiqueta: 'Gravedad',      tipo: 'opciones', opciones: ['', 'leve', 'moderada', 'grave'] },
-        { col: 'fecha_inicio',        etiqueta: 'Fecha de inicio', tipo: 'fecha', obligatorio: true },
-        { col: 'fecha_alta_prevista', etiqueta: 'Alta prevista', tipo: 'fecha' },
-        { col: 'fecha_alta_real',     etiqueta: 'Alta real',     tipo: 'fecha' },
-      ],
-      // Partidos: estos campos no son todos de la tabla partido; ver guardarPartido()
-      partidos: [
-        { col: 'fecha',            etiqueta: 'Fecha',             tipo: 'fecha', obligatorio: true },
-        { col: 'competicion',      etiqueta: 'Competición',       tipo: 'texto' },
-        { col: 'jornada',          etiqueta: 'Jornada',           tipo: 'numero', min: 1 },
-        { col: 'local',            etiqueta: 'Equipo local',      tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
-        { col: 'puntos_local',     etiqueta: 'Puntos local',      tipo: 'numero', min: 0 },
-        { col: 'visitante',        etiqueta: 'Equipo visitante',  tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
-        { col: 'puntos_visitante', etiqueta: 'Puntos visitante',  tipo: 'numero', min: 0 },
-      ],
-      asistencia: [
-        { col: 'id_entrenamiento', etiqueta: 'Entrenamiento', tipo: 'ref', ref: REF_ENTRENAMIENTO, obligatorio: true },
-        { col: 'id_jugador',       etiqueta: 'Jugador',       tipo: 'ref', ref: REF_JUGADOR, obligatorio: true },
-        { col: 'presente',         etiqueta: 'Presente',      tipo: 'si_no', inicial: true },
-        { col: 'justificada',      etiqueta: 'Falta justificada (si no vino)', tipo: 'si_no' },
-        { col: 'retraso',          etiqueta: 'Retraso (si vino)', tipo: 'si_no' },
-      ],
-      incluye: [
-        { col: 'id_entrenamiento', etiqueta: 'Entrenamiento',  tipo: 'ref', ref: REF_ENTRENAMIENTO, obligatorio: true },
-        { col: 'id_ejercicio',     etiqueta: 'Ejercicio',      tipo: 'ref', ref: REF_EJERCICIO, obligatorio: true },
-        { col: 'orden',            etiqueta: 'Orden',          tipo: 'numero', min: 1, obligatorio: true },
-        { col: 'duracion',         etiqueta: 'Duración (min)', tipo: 'numero', min: 1, obligatorio: true },
-        { col: 'repeticiones',     etiqueta: 'Repeticiones',   tipo: 'numero', min: 1, inicial: 1 },
-      ],
-      disputa: [
-        { col: 'id_partido', etiqueta: 'Partido',  tipo: 'ref', ref: REF_PARTIDO, obligatorio: true },
-        { col: 'id_equipo',  etiqueta: 'Equipo',   tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
-        { col: 'es_local',   etiqueta: 'Juega de local', tipo: 'si_no' },
-        { col: 'puntos',     etiqueta: 'Puntos',   tipo: 'numero', min: 0 },
-      ],
-      estadisticas: [
-        { col: 'id_partido', etiqueta: 'Partido', tipo: 'ref', ref: REF_PARTIDO, obligatorio: true },
-        { col: 'id_jugador', etiqueta: 'Jugador', tipo: 'ref', ref: REF_JUGADOR, obligatorio: true },
-        ...[
-          ['minutos', 'Minutos', 60],
-          ['tiros_libres_intentados', 'Tiros libres intentados'], ['tiros_libres_anotados', 'Tiros libres anotados'],
-          ['tiros_2_intentados', 'Tiros de 2 intentados'],        ['tiros_2_anotados', 'Tiros de 2 anotados'],
-          ['tiros_3_intentados', 'Tiros de 3 intentados'],        ['tiros_3_anotados', 'Tiros de 3 anotados'],
-          ['rebotes', 'Rebotes'], ['asistencias', 'Asistencias'], ['robos', 'Robos'],
-          ['tapones', 'Tapones'], ['perdidas', 'Pérdidas'], ['faltas', 'Faltas', 6],
-        ].map(([col, etiqueta, max]) => ({ col, etiqueta, tipo: 'numero', min: 0, max, inicial: 0 })),
-      ],
-    };
+function abrirFormPartido(id = null) {
+  const p = id ? DB.partido.find(x => x.id_partido === id) : null;
+  const d = id ? disputasDe(id) : {};
+  const rivales = DB.equipo.filter(e => e.tipo === 'rival').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form id="frm">
+      <h3>${p ? 'Editar' : 'Nuevo'} partido</h3>
+      <div class="rejilla">
+        <label>Fecha *<input type="date" name="fecha" required value="${p ? p.fecha : hoy()}"></label>
+        <label>Competición<input name="competicion" value="${esc(p?.competicion ?? 'Liga Universitaria')}"></label>
+        <label>Jornada<input type="number" name="jornada" min="1" value="${p?.jornada ?? ''}"></label>
+        <label>Jugamos como *<select name="local_visitante" required>
+          <option value="local" ${d.propio?.es_local === true ? 'selected' : ''}>local</option>
+          <option value="visitante" ${d.propio?.es_local === false ? 'selected' : ''}>visitante</option></select></label>
+        <label>Rival *<select name="rival" required onchange="this.form.nuevoRival.disabled = this.value !== 'nuevo'">
+          <option value=""></option>
+          ${rivales.map(r => `<option value="${r.id_equipo}" ${d.rival?.id_equipo === r.id_equipo ? 'selected' : ''}>${esc(r.nombre)}</option>`).join('')}
+          <option value="nuevo">+ Nuevo rival…</option></select></label>
+        <label>Nombre del nuevo rival<input name="nuevoRival" disabled></label>
+        <label>Nuestros puntos<input type="number" name="puntosPropio" min="0" value="${d.propio?.puntos ?? ''}"></label>
+        <label>Puntos del rival<input type="number" name="puntosRival" min="0" value="${d.rival?.puntos ?? ''}"></label>
+      </div>
+      <p class="leyenda">Se guarda 1 fila en <b>partido</b> y 2 filas en <b>disputa</b> (nuestro equipo + rival).</p>
+      <div class="acciones">
+        <button type="button" onclick="cerrarDialogo()">Cancelar</button>
+        <button class="primario">Guardar</button>
+      </div></form>`;
+  $('#frm').onsubmit = ev => { ev.preventDefault(); guardarPartido(ev.target, p, d); };
+  dlg.showModal();
+}
 
-    // Un partido se guarda en DOS tablas: primero la fila de "partido" y
-    // después dos filas de "disputa" (equipo local y visitante con sus puntos).
-    async function guardarPartido(datos) {
-      if (datos.local === datos.visitante) {
-        return { error: { message: 'El equipo local y el visitante no pueden ser el mismo.' } };
-      }
-      const { data: partido, error } = await db.from('partido')
-        .insert({ fecha: datos.fecha, competicion: datos.competicion, jornada: datos.jornada })
-        .select('id_partido')     // pedimos que nos devuelva el id del partido nuevo
-        .single();
-      if (error) return { error };
+async function guardarPartido(form, p, d) {
+  const f = form.elements;
+  const num = v => v === '' ? null : Number(v);
+  const datosPartido = { fecha: f.fecha.value, competicion: f.competicion.value.trim() || null, jornada: num(f.jornada.value) };
+  const esLocal = f.local_visitante.value === 'local';   // en la tabla disputa: es_local = true/false
 
-      return db.from('disputa').insert([
-        { id_partido: partido.id_partido, id_equipo: datos.local,     es_local: true,  puntos: datos.puntos_local },
-        { id_partido: partido.id_partido, id_equipo: datos.visitante, es_local: false, puntos: datos.puntos_visitante },
-      ]);
-    }
+  // 1) Rival: existente o nuevo (los rivales también son equipos, tipo = 'rival')
+  let idRival = Number(f.rival.value);
+  if (f.rival.value === 'nuevo') {
+    const nombre = f.nuevoRival.value.trim();
+    if (!nombre) return aviso('Escribe el nombre del nuevo rival', true);
+    const r = await sb.from('equipo').insert({ nombre, categoria: EQUIPO.categoria, temporada: EQUIPO.temporada, tipo: 'rival' }).select().single();
+    if (r.error) return aviso(traducirError(r.error), true);
+    idRival = r.data.id_equipo;
+  }
 
-    const pestanas    = document.getElementById('pestanas');
-    const titulo      = document.getElementById('titulo');
-    const cabecera    = document.getElementById('cabecera');
-    const cuerpoTabla = document.getElementById('cuerpo-tabla');
-    const mensaje     = document.getElementById('mensaje');
-    const formulario  = document.getElementById('formulario');
-    const tituloForm  = document.getElementById('titulo-formulario');
-    let seccionActual = 'equipos';
-    let versionFormulario = 0;   // sube cada vez que se construye un formulario nuevo
+  // Las 2 filas de disputa (nuestro equipo + rival) se envían juntas en una sola petición
+  const filasDisputa = idp => [
+    { id_equipo: EQUIPO.id_equipo, id_partido: idp, es_local: esLocal,  puntos: num(f.puntosPropio.value) },
+    { id_equipo: idRival,          id_partido: idp, es_local: !esLocal, puntos: num(f.puntosRival.value) },
+  ];
 
-    // 6.5) Mostrar un aviso verde (ok) o rojo (error)
-    function avisar(texto, tipo) {
-      mensaje.textContent = texto;
-      mensaje.className = tipo || '';
-    }
-
-    // Traducir los errores más comunes de la base de datos a algo comprensible
-    function explicarError(error) {
-      const explicaciones = {
-        '23505': 'Ese registro ya existe y no se puede repetir.',
-        '23514': 'Algún dato no cumple las reglas (por ejemplo, más anotados que intentados, o una fecha de alta anterior a la lesión).',
-        '23503': 'El registro relacionado no existe.',
-        '23502': 'Falta un dato obligatorio.',
-        '42501': 'No hay permiso para esta operación.',
-      };
-      if (!explicaciones[error.code]) return error.message;
-      return explicaciones[error.code] + ' (' + error.message + ')';
-    }
-
-    // 6.6) Escribir un mensaje que ocupa toda la fila de la tabla
-    function filaUnica(texto, numColumnas) {
-      cuerpoTabla.innerHTML = '';
-      const fila = document.createElement('tr');
-      const celda = document.createElement('td');
-      celda.colSpan = numColumnas;
-      celda.textContent = texto;
-      fila.appendChild(celda);
-      cuerpoTabla.appendChild(fila);
-    }
-
-    // 6.7) LEER: pide a Supabase los registros de una sección y los pinta
-    async function mostrarSeccion(clave) {
-      seccionActual = clave;
-      const s = SECCIONES[clave];
-
-      // Marcar la pestaña activa y preparar su formulario
-      for (const boton of pestanas.children) {
-        boton.classList.toggle('activa', boton.dataset.clave === clave);
-      }
-      titulo.textContent = s.titulo;
-      avisar('');
-      construirFormulario(clave);
-
-      // Cabecera de la tabla
-      cabecera.innerHTML = '';
-      const filaCab = document.createElement('tr');
-      for (const [nombreColumna] of s.columnas) {
-        const th = document.createElement('th');
-        th.textContent = nombreColumna;
-        filaCab.appendChild(th);
-      }
-      cabecera.appendChild(filaCab);
-      filaUnica('Cargando…', s.columnas.length);
-
-      // Pedir los datos
-      const { data, error } = await db.from(s.tabla).select(s.select).order(s.orden);
-      if (seccionActual !== clave) return;   // el usuario ya cambió de pestaña
-
-      if (error) {
-        filaUnica('No se pudieron cargar los datos.', s.columnas.length);
-        avisar('Error al leer: ' + error.message, 'error');
-        return;
-      }
-      if (data.length === 0) {
-        filaUnica('Todavía no hay registros.', s.columnas.length);
-        return;
-      }
-
-      // Una fila <tr> por registro y una celda <td> por columna
-      cuerpoTabla.innerHTML = '';
-      for (const registro of data) {
-        const fila = document.createElement('tr');
-        for (const [, sacarValor] of s.columnas) {
-          const celda = document.createElement('td');
-          const valor = sacarValor(registro);
-          if (valor instanceof Node) celda.appendChild(valor);   // p. ej. un enlace
-          else celda.textContent = valor ?? '—';                 // textContent evita ejecutar HTML
-          fila.appendChild(celda);
-        }
-        cuerpoTabla.appendChild(fila);
+  let error;
+  if (!p) {
+    // 2a) Nuevo: insertar partido y sus 2 filas de disputa
+    const r = await sb.from('partido').insert(datosPartido).select().single();
+    if (r.error) return aviso(traducirError(r.error), true);
+    const idp = r.data.id_partido;
+    ({ error } = await sb.from('disputa').insert(filasDisputa(idp)));
+    if (error) await sb.from('partido').delete().eq('id_partido', idp);   // deshacer si falla
+  } else {
+    // 2b) Edición: actualizar partido y rehacer sus 2 filas de disputa.
+    //     Se borran y se vuelven a crear porque la tabla no deja que haya
+    //     dos locales a la vez (pasaría un momento al intercambiar local/visitante).
+    ({ error } = await sb.from('partido').update(datosPartido).eq('id_partido', p.id_partido));
+    if (!error) ({ error } = await sb.from('disputa').delete().eq('id_partido', p.id_partido));
+    if (!error) {
+      ({ error } = await sb.from('disputa').insert(filasDisputa(p.id_partido)));
+      if (error) {   // si falla, se restauran las filas que había
+        const antiguas = [d.propio, d.rival].filter(Boolean);
+        if (antiguas.length) await sb.from('disputa').insert(antiguas);
       }
     }
+  }
+  if (error) return aviso(traducirError(error), true);
+  cerrarDialogo();
+  aviso('Partido guardado ✓');
+  await recargar();
+}
 
-    // 6.8) CONSTRUIR EL FORMULARIO de una pestaña a partir de FORMULARIOS
-    async function construirFormulario(clave) {
-      const miVersion = ++versionFormulario;
-      formulario.innerHTML = '';
-      tituloForm.textContent = 'Añadir en ' + SECCIONES[clave].titulo;
-      const tiposInput = { texto: 'text', numero: 'number', fecha: 'date', hora: 'time', url: 'url', si_no: 'checkbox' };
+async function borrarPartido(id) {
+  if (!confirm('¿Borrar el partido con su marcador y estadísticas?')) return;
+  const { error } = await sb.from('partido').delete().eq('id_partido', id);
+  if (error) return aviso(traducirError(error), true);
+  await recargar();
+}
 
-      for (const c of FORMULARIOS[clave]) {
-        const etiqueta = document.createElement('label');
-        etiqueta.htmlFor = 'campo-' + c.col;
-        etiqueta.textContent = c.etiqueta + (c.obligatorio ? ' *' : '');
+// Columnas de la tabla estadistica (nombre en Supabase, texto corto)
+const STATS = [
+  ['minutos', 'Min'],
+  ['tiros_libres_anotados', 'TL A'], ['tiros_libres_intentados', 'TL I'],
+  ['tiros_2_anotados', 'T2 A'], ['tiros_2_intentados', 'T2 I'],
+  ['tiros_3_anotados', 'T3 A'], ['tiros_3_intentados', 'T3 I'],
+  ['rebotes', 'Reb'], ['asistencias', 'Asist'], ['robos', 'Rob'],
+  ['tapones', 'Tap'], ['perdidas', 'Pérd'], ['faltas', 'Falt'],
+];
 
-        let control;
-        if (c.tipo === 'opciones' || c.tipo === 'ref') {
-          control = document.createElement('select');      // desplegable
-          for (const valor of c.opciones ?? []) {
-            control.add(new Option(valor || '—', valor));
-          }
-        } else {
-          control = document.createElement('input');
-          control.type = tiposInput[c.tipo];
-          if (c.min  !== undefined) control.min  = c.min;
-          if (c.max  !== undefined) control.max  = c.max;
-          if (c.paso !== undefined) control.step = c.paso;
-          if (c.tipo === 'si_no') control.checked = !!c.inicial;
-          else if (c.inicial !== undefined) control.value = c.inicial;
-        }
-        control.id = 'campo-' + c.col;
-        control.name = c.col;
-        control.required = !!c.obligatorio;
-        formulario.append(etiqueta, control);
-      }
+function celdasCalculadas(s) {
+  return `<td class="calc"><b>${puntos(s)}</b></td>
+    <td class="calc">${porcentaje(s.tiros_libres_anotados, s.tiros_libres_intentados)}</td>
+    <td class="calc">${porcentaje(s.tiros_2_anotados, s.tiros_2_intentados)}</td>
+    <td class="calc">${porcentaje(s.tiros_3_anotados, s.tiros_3_intentados)}</td>`;
+}
 
-      const boton = document.createElement('button');
-      boton.type = 'submit';
-      boton.textContent = 'Guardar';
-      formulario.appendChild(boton);
+function vistaPartido(id) {
+  const p = DB.partido.find(x => x.id_partido === id);
+  if (!p) return '<p>Partido no encontrado.</p>';
+  const { propio } = disputasDe(id);
+  const filasStats = misJugadores().map(j => {
+    const s = DB.estadistica.find(e => e.id_jugador === j.id_jugador && e.id_partido === id) || {};
+    return `<tr data-j="${j.id_jugador}"><td>${j.dorsal ?? ''}</td><td>${esc(j.nombre)}</td>
+      ${STATS.map(([col]) => `<td><input type="number" min="0" class="num" data-c="${col}" value="${s[col] || ''}" oninput="recalcular()"></td>`).join('')}
+      ${celdasCalculadas(s)}</tr>`;
+  }).join('');
+  const sumaPuntos = DB.estadistica.filter(e => e.id_partido === id).reduce((a, e) => a + puntos(e), 0);
 
-      // Rellenar los desplegables de claves foráneas con datos de Supabase
-      for (const c of FORMULARIOS[clave].filter(c => c.tipo === 'ref')) {
-        const { data, error } = await db.from(c.ref.tabla).select(c.ref.select).order(c.ref.orden);
-        if (miVersion !== versionFormulario) return;   // ya se está construyendo otro formulario
-        const desplegable = formulario.elements[c.col];
-        if (error || data.length === 0) {
-          desplegable.add(new Option(error ? 'Error al cargar' : 'No hay registros todavía', ''));
-          continue;
-        }
-        desplegable.add(new Option('— elige —', ''));
-        for (const r of data) {
-          desplegable.add(new Option(c.ref.texto(r), r[c.ref.id]));   // se ve el texto, se envía el id
-        }
-      }
-    }
+  return `
+    <div class="cabecera">
+      <h2><button onclick="irA('partido')">←</button> Jornada ${p.jornada ?? '—'} · ${esc(p.competicion || '')} · ${fmtFecha(p.fecha)}</h2>
+      <button onclick="abrirFormPartido(${id})">Editar partido</button>
+    </div>
+    <div class="panel"><div class="marcador"><div>${textoPartido(p)}</div>${etiqueta(resultado(id))}</div></div>
+    <div class="panel"><h3>Estadísticas individuales</h3>
+      <div class="tabla-wrap"><table id="tablaStats">
+        <thead><tr><th>#</th><th>Jugador</th>${STATS.map(([, t]) => `<th>${t}</th>`).join('')}
+          <th class="calc">Pts</th><th class="calc">%TL</th><th class="calc">%T2</th><th class="calc">%T3</th></tr></thead>
+        <tbody>${filasStats}</tbody>
+        <tfoot><tr id="totales"></tr></tfoot>
+      </table></div>
+      <p class="leyenda">A = anotados, I = intentados. Columnas ƒ calculadas en el navegador (no se guardan).
+        Suma de puntos guardada: <b>${sumaPuntos}</b> · Marcador oficial (disputa): <b>${propio?.puntos ?? '–'}</b></p>
+      <button class="primario" onclick="guardarEstadisticas(${id})">Guardar estadísticas</button>
+    </div>`;
+}
 
-    // 6.9) Crear un botón de pestaña por cada sección
-    for (const clave in SECCIONES) {
-      const boton = document.createElement('button');
-      boton.textContent = SECCIONES[clave].titulo;
-      boton.dataset.clave = clave;
-      boton.addEventListener('click', () => mostrarSeccion(clave));
-      pestanas.appendChild(boton);
-    }
+// Lee los inputs de una fila de la tabla de estadísticas
+function leerFilaStats(tr) {
+  const s = {};
+  tr.querySelectorAll('input[data-c]').forEach(i => s[i.dataset.c] = Number(i.value || 0));
+  return s;
+}
 
-    // 6.10) AÑADIR: al pulsar "Guardar", envía el registro a Supabase
-    formulario.addEventListener('submit', async (evento) => {
-      evento.preventDefault();          // evita que el navegador recargue la página
-      const clave = seccionActual;
+// Recalcula puntos y porcentajes mientras se escribe
+function recalcular() {
+  const total = {};
+  STATS.forEach(([c]) => total[c] = 0);
+  document.querySelectorAll('#tablaStats tbody tr').forEach(tr => {
+    const s = leerFilaStats(tr);
+    STATS.forEach(([c]) => total[c] += s[c]);
+    tr.querySelectorAll('td.calc').forEach(td => td.remove());
+    tr.insertAdjacentHTML('beforeend', celdasCalculadas(s));
+  });
+  const tot = document.getElementById('totales');
+  if (tot) tot.innerHTML = `<td></td><td>Total equipo</td>${STATS.map(([c]) => `<td>${total[c]}</td>`).join('')}${celdasCalculadas(total)}`;
+}
 
-      // Recoger los valores de los campos y convertirlos al tipo correcto
-      const datos = {};
-      for (const c of FORMULARIOS[clave]) {
-        const control = formulario.elements[c.col];
-        if (c.tipo === 'si_no') { datos[c.col] = control.checked; continue; }
-        const valor = control.value.trim();
-        if (valor === '') continue;     // vacío: no se envía (queda sin valor o con el valor por defecto)
-        datos[c.col] = (c.tipo === 'numero' || c.tipo === 'ref') ? Number(valor) : valor;
-      }
+async function guardarEstadisticas(idPartido) {
+  const filas = [];
+  document.querySelectorAll('#tablaStats tbody tr').forEach(tr => {
+    const idJ = Number(tr.dataset.j);
+    const s = leerFilaStats(tr);
+    const tieneDatos = Object.values(s).some(v => v > 0);
+    const existe = DB.estadistica.some(e => e.id_jugador === idJ && e.id_partido === idPartido);
+    if (tieneDatos || existe) filas.push({ id_jugador: idJ, id_partido: idPartido, ...s });
+  });
+  if (!filas.length) return aviso('No hay datos que guardar', true);
+  const { error } = await sb.from('estadistica').upsert(filas, { onConflict: 'id_jugador,id_partido' });
+  if (error) return aviso(traducirError(error), true);
+  aviso('Estadísticas guardadas ✓');
+  await recargar();
+}
 
-      const { error } = clave === 'partidos'
-        ? await guardarPartido(datos)
-        : await db.from(SECCIONES[clave].tabla).insert(datos);
+// =====================================================================
+// 10. CLUBES: elegir qué club propio se ve y crear clubes nuevos
+// =====================================================================
+function vistaClubes() {
+  const clubes = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return `
+    <div class="cabecera">
+      <h2>Mis clubes <span class="contador">${clubes.length}</span></h2>
+      <button class="primario" onclick="abrirFormulario('club')">+ Añadir club propio</button>
+    </div>
+    <p class="tenue">${EQUIPO
+      ? 'Estás viendo <b>' + esc(EQUIPO.nombre) + '</b>. Para cambiar de club, pulsa "Entrar" en otro (o usa el desplegable de arriba).'
+      : 'Elige un club para entrar. Después verás sus pestañas (Inicio, Plantilla, Entrenamientos…) solo con los datos de ese club.'}</p>
+    <div class="tarjetas">
+      ${clubes.map(c => {
+        const nJug = DB.jugador.filter(j => j.id_equipo === c.id_equipo).length;
+        const elegido = c.id_equipo === EQUIPO?.id_equipo;
+        return `<div class="tarjeta club ${elegido ? 'elegido' : ''}">
+          <h3>${esc(c.nombre)}</h3>
+          <p class="tenue">${esc([c.categoria, c.temporada].filter(Boolean).join(' · ') || 'Sin categoría')}</p>
+          <p>${nJug} jugadores</p>
+          ${elegido ? etiqueta('Viendo ahora') + ' ' : ''}<button class="primario" onclick="elegirClub(${c.id_equipo})">${elegido ? 'Ir al inicio' : 'Entrar'}</button>
+          <button onclick="abrirFormulario('club', ${c.id_equipo})">Editar</button>
+        </div>`;
+      }).join('') || '<p class="tenue">Todavía no hay ningún club propio. Crea el primero.</p>'}
+    </div>`;
+}
 
-      if (error) {
-        avisar('No se pudo guardar: ' + explicarError(error), 'error');
-        return;
-      }
-      await mostrarSeccion(clave);      // vuelve a leer para que aparezca el nuevo
-      avisar('Guardado.', 'ok');
-    });
+function elegirClub(id) {
+  idClubElegido = id;
+  try { localStorage.setItem('club', id); } catch (e) {}
+  EQUIPO = DB.equipo.find(e => e.id_equipo === id);
+  aviso('Viendo ' + EQUIPO.nombre);
+  irA('inicio');
+}
 
-    // 6.11) Al abrir la página, mostrar Equipos
-    mostrarSeccion('equipos');
-  </script>
+// =====================================================================
+// 11. FICHA DEL JUGADOR: datos + estadísticas individuales partido a partido
+// =====================================================================
+function vistaJugador(id) {
+  const j = DB.jugador.find(x => x.id_jugador === id);
+  if (!j) return '<p>Jugador no encontrado.</p>';
+  const st = statsJugador(id);
+  const filas = st.filas
+    .map(s => ({ s, p: DB.partido.find(p => p.id_partido === s.id_partido) }))
+    .filter(x => x.p).sort((a, b) => a.p.fecha.localeCompare(b.p.fecha));
+  const asis = DB.asistencia.filter(a => a.id_jugador === id);
+  const pctAsis = asis.length ? Math.round(100 * asis.filter(a => a.presente).length / asis.length) + '%' : '—';
+  const medias = {};
+  STATS.forEach(([c]) => medias[c] = st.media(c));
+
+  return `
+    <div class="cabecera">
+      <h2><button onclick="irA('jugador')">←</button> #${j.dorsal ?? ''} ${esc(j.nombre)} ${etiqueta(estadoJugador(id))}</h2>
+      <button onclick="abrirFormulario('jugador', ${id})">Editar datos</button>
+    </div>
+    <p class="tenue">${esc(j.posicion || 'Sin posición')} · ${edad(j.fecha_nacimiento) || '?'} años · ${j.altura ?? '?'} m · ${j.peso ?? '?'} kg</p>
+    <div class="tarjetas">
+      ${tarjeta('Partidos jugados', st.pj)}
+      ${tarjeta('Puntos por partido', st.media('puntos'))}
+      ${tarjeta('Rebotes por partido', st.media('rebotes'))}
+      ${tarjeta('Asistencias por partido', st.media('asistencias'))}
+      ${tarjeta('Minutos por partido', st.media('minutos'))}
+      ${tarjeta('Asistencia a entrenos', pctAsis)}
+    </div>
+    <div class="panel"><h3>Estadísticas partido a partido</h3>
+      <div class="tabla-wrap"><table id="tablaStats">
+        <thead><tr><th>Fecha</th><th>Rival</th><th class="calc">Res.</th>${STATS.map(([, t]) => `<th>${t}</th>`).join('')}
+          <th class="calc">Pts</th><th class="calc">%TL</th><th class="calc">%T2</th><th class="calc">%T3</th></tr></thead>
+        <tbody>${filas.map(({ s, p }) => {
+          const rival = disputasDe(p.id_partido).rival;
+          return `<tr><td><a href="#" onclick="irA('partido', ${p.id_partido}); return false">${fmtFecha(p.fecha)}</a></td>
+            <td>${rival ? esc(nombreEquipo(rival.id_equipo)) : '—'}</td><td class="calc">${etiqueta(resultado(p.id_partido))}</td>
+            ${STATS.map(([c]) => `<td>${s[c] ?? 0}</td>`).join('')}${celdasCalculadas(s)}</tr>`;
+        }).join('') || `<tr><td colspan="${STATS.length + 7}" class="vacio">Todavía no ha jugado ningún partido</td></tr>`}</tbody>
+        ${st.pj ? `<tfoot>
+          <tr><td colspan="3">Total</td>${STATS.map(([c]) => `<td>${st.total[c]}</td>`).join('')}${celdasCalculadas(st.total)}</tr>
+          <tr><td colspan="3">Media por partido</td>${STATS.map(([c]) => `<td>${medias[c]}</td>`).join('')}
+            <td class="calc"><b>${st.media('puntos')}</b></td><td class="calc" colspan="3"></td></tr>
+        </tfoot>` : ''}
+      </table></div>
+      <p class="leyenda">Todo se calcula a partir de la tabla <b>estadistica</b> (correspondencia Juegan); no se guardan totales ni medias.</p>
+    </div>`;
+}
+
+// =====================================================================
+// 12. FICHA DEL EJERCICIO: datos + vídeo explicativo
+// =====================================================================
+
+// Convierte un enlace de YouTube/Vimeo en un reproductor incrustado
+function htmlVideo(url) {
+  if (!url) return '<p class="tenue">Este ejercicio no tiene vídeo. Pulsa "Editar" para añadir el enlace.</p>';
+  let m;
+  if ((m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) {
+    return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
+  }
+  if ((m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/))) {
+    return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen></iframe></div>`;
+  }
+  if (/\.(mp4|webm|ogg)(\?|$)/i.test(url)) return `<video src="${esc(url)}" controls style="width:100%;max-width:800px;border-radius:10px"></video>`;
+  return `<p><a href="${esc(url)}" target="_blank" rel="noopener">▶ Abrir el vídeo en otra pestaña</a></p>`;
+}
+
+function vistaEjercicio(id) {
+  const e = DB.ejercicio.find(x => x.id_ejercicio === id);
+  if (!e) return '<p>Ejercicio no encontrado.</p>';
+  return `
+    <div class="cabecera">
+      <h2><button onclick="irA('ejercicio')">←</button> ${esc(e.nombre)}</h2>
+      <button onclick="abrirFormulario('ejercicio', ${id})">Editar</button>
+    </div>
+    <div class="panel">
+      <p><b>Objetivo:</b> ${esc(e.objetivo || '—')} · <b>Intensidad:</b> ${esc(e.intensidad || '—')} · <b>Material:</b> ${esc(e.material || '—')}</p>
+      <p><b>Descripción:</b> ${esc(e.descripcion || '—')}</p>
+    </div>
+    <div class="panel"><h3>Vídeo explicativo</h3>${htmlVideo(e.video_url)}
+      ${e.video_url ? `<p class="leyenda"><a href="${esc(e.video_url)}" target="_blank" rel="noopener">Abrir el enlace original</a></p>` : ''}
+    </div>`;
+}
+
+// =====================================================================
+// 13. NAVEGACIÓN Y ARRANQUE
+// =====================================================================
+const MENU = [
+  ['clubes', 'Clubes'], ['inicio', 'Inicio'], ['jugador', 'Plantilla'], ['cuerpo_tecnico', 'Cuerpo técnico'],
+  ['entrenamiento', 'Entrenamientos'], ['ejercicio', 'Ejercicios'], ['lesion', 'Lesiones'],
+  ['partido', 'Partidos'], ['equipo', 'Equipos'],
+];
+
+function irA(v, id = null) {
+  vista = v;
+  idDetalle = id;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  // Sin club elegido, solo se puede estar en la pestaña Clubes
+  if (!EQUIPO) { vista = 'clubes'; idDetalle = null; }
+  const menu = EQUIPO ? MENU : MENU.filter(([k]) => k === 'clubes');
+  $('#menu').innerHTML = menu.map(([k, t]) => `<button class="${vista === k ? 'activo' : ''}" onclick="irA('${k}')">${t}</button>`).join('');
+  $('#nombreEquipo').textContent = EQUIPO?.nombre || 'Elige un club';
+  $('#subEquipo').textContent = EQUIPO ? [EQUIPO.categoria, EQUIPO.temporada].filter(Boolean).join(' · ') : '';
+
+  // Desplegable de la cabecera para cambiar de club desde cualquier pestaña
+  const clubes = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('#cambiarClub').innerHTML = EQUIPO && clubes.length > 1
+    ? `Club: <select onchange="elegirClub(Number(this.value))">
+        ${clubes.map(c => `<option value="${c.id_equipo}" ${c.id_equipo === EQUIPO.id_equipo ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+      </select>`
+    : '';
+
+  let html;
+  if (vista === 'clubes') html = vistaClubes();
+  else if (vista === 'inicio') html = vistaInicio();
+  else if (vista === 'jugador' && idDetalle) html = vistaJugador(idDetalle);
+  else if (vista === 'ejercicio' && idDetalle) html = vistaEjercicio(idDetalle);
+  else if (vista === 'entrenamiento' && idDetalle) html = vistaEntrenamiento(idDetalle);
+  else if (vista === 'partido') html = idDetalle ? vistaPartido(idDetalle) : vistaPartidos();
+  else html = vistaEntidad(vista);
+  $('#app').innerHTML = html;
+  if (vista === 'partido' && idDetalle) recalcular();
+}
+
+async function iniciar() {
+  if (!window.supabase) return mostrarError(new Error('No se ha podido cargar la librería de Supabase (¿hay conexión a internet?).'));
+  if (SUPABASE_URL.includes('TU-PROYECTO')) {
+    $('#app').innerHTML = `<div class="panel"><h3>Falta conectar Supabase</h3>
+      <p>Edita <code>SUPABASE_URL</code> y <code>SUPABASE_KEY</code> al principio del &lt;script&gt; de index.html.</p></div>`;
+    return;
+  }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  await recargar();
+}
+
+iniciar();
+</script>
 </body>
 </html>
