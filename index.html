@@ -15,9 +15,9 @@
     table  { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
     th, td { border-bottom: 1px solid #ddd; padding: .5rem; text-align: left; }
     th     { background: #f4f4f4; }
-    form   { display: grid; grid-template-columns: 140px 1fr; gap: .5rem 1rem; max-width: 500px; }
+    form   { display: grid; grid-template-columns: 200px 1fr; gap: .5rem 1rem; max-width: 500px; }
+    form input[type=checkbox] { justify-self: start; }
     form button { grid-column: 2; padding: .6rem; background: #c4500c; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
-    .oculto { display: none; }
     .error  { color: #b00020; font-weight: bold; }
     .ok     { color: #1b7f3b; font-weight: bold; }
   </style>
@@ -36,31 +36,11 @@
   </table>
   <p id="mensaje"></p>
 
-  <!-- 4) FORMULARIO para añadir un equipo (solo se ve en la pestaña Equipos).
-       Cada "name" coincide con el nombre de una columna de la tabla equipo. -->
-  <section id="seccion-formulario" class="oculto">
-    <h2>Añadir equipo</h2>
-    <form id="formulario">
-      <label for="nombre">Nombre *</label>
-      <input id="nombre" name="nombre" required>
-
-      <label for="categoria">Categoría</label>
-      <input id="categoria" name="categoria" placeholder="Junior, Senior…">
-
-      <label for="temporada">Temporada</label>
-      <input id="temporada" name="temporada" placeholder="2026-2027">
-
-      <label for="competicion">Competición</label>
-      <input id="competicion" name="competicion">
-
-      <label for="tipo">Tipo</label>
-      <select id="tipo" name="tipo">
-        <option value="propio">Propio</option>
-        <option value="rival">Rival</option>
-      </select>
-
-      <button type="submit">Guardar</button>
-    </form>
+  <!-- 4) FORMULARIO para añadir un registro en la pestaña elegida.
+       Está vacío: el JavaScript le pone los campos de cada tabla. -->
+  <section id="seccion-formulario">
+    <h2 id="titulo-formulario"></h2>
+    <form id="formulario"></form>
   </section>
 
   <!-- 5) LIBRERÍA supabase-js cargada desde un CDN (no hace falta instalar nada) -->
@@ -245,22 +225,167 @@
       },
     };
 
+    // 6.4) FORMULARIOS: los campos para AÑADIR en cada pestaña.
+    //   col         -> nombre de la columna en la tabla (lo que se envía)
+    //   etiqueta    -> texto que ve el usuario
+    //   tipo        -> texto, numero, fecha, hora, url, si_no, opciones o ref
+    //   obligatorio -> true si no se puede dejar vacío
+    //   ref         -> para claves foráneas: un desplegable con los registros
+    //                  de otra tabla. Se ve un texto, pero se envía el id.
+    const REF_EQUIPO  = { tabla: 'equipo',  id: 'id_equipo',  select: 'id_equipo, nombre',  orden: 'nombre', texto: r => r.nombre };
+    const REF_JUGADOR = { tabla: 'jugador', id: 'id_jugador', select: 'id_jugador, nombre, dorsal, equipo(nombre)', orden: 'nombre',
+                          texto: r => r.nombre + (r.dorsal != null ? ' #' + r.dorsal : '') + ' · ' + (r.equipo?.nombre ?? '') };
+    const REF_ENTRENAMIENTO = { tabla: 'entrenamiento', id: 'id_entrenamiento', select: 'id_entrenamiento, fecha, hora, equipo(nombre)', orden: 'fecha',
+                          texto: r => r.fecha + (r.hora ? ' ' + r.hora.slice(0, 5) : '') + ' · ' + (r.equipo?.nombre ?? '') };
+    const REF_EJERCICIO = { tabla: 'ejercicio', id: 'id_ejercicio', select: 'id_ejercicio, nombre', orden: 'nombre', texto: r => r.nombre };
+    const REF_PARTIDO = { tabla: 'partido', id: 'id_partido', select: 'id_partido, fecha, disputa(es_local, equipo(nombre))', orden: 'fecha',
+                          texto: r => {
+                            const local = r.disputa.find(d => d.es_local)?.equipo?.nombre ?? '?';
+                            const visit = r.disputa.find(d => !d.es_local)?.equipo?.nombre ?? '?';
+                            return r.fecha + ' · ' + local + ' vs ' + visit;
+                          } };
+
+    const FORMULARIOS = {
+      equipos: [
+        { col: 'nombre',      etiqueta: 'Nombre',      tipo: 'texto', obligatorio: true },
+        { col: 'categoria',   etiqueta: 'Categoría',   tipo: 'texto' },
+        { col: 'temporada',   etiqueta: 'Temporada',   tipo: 'texto' },
+        { col: 'competicion', etiqueta: 'Competición', tipo: 'texto' },
+        { col: 'tipo',        etiqueta: 'Tipo',        tipo: 'opciones', opciones: ['propio', 'rival'] },
+      ],
+      jugadores: [
+        { col: 'id_equipo',        etiqueta: 'Equipo',     tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
+        { col: 'nombre',           etiqueta: 'Nombre',     tipo: 'texto', obligatorio: true },
+        { col: 'dni',              etiqueta: 'DNI',        tipo: 'texto' },
+        { col: 'fecha_nacimiento', etiqueta: 'Fecha de nacimiento', tipo: 'fecha' },
+        { col: 'altura',           etiqueta: 'Altura (m)', tipo: 'numero', min: 1, max: 2.5, paso: 0.01 },
+        { col: 'peso',             etiqueta: 'Peso (kg)',  tipo: 'numero', min: 30, max: 200, paso: 0.1 },
+        { col: 'posicion',         etiqueta: 'Posición',   tipo: 'opciones', opciones: ['', 'base', 'escolta', 'alero', 'ala-pívot', 'pívot'] },
+        { col: 'dorsal',           etiqueta: 'Dorsal',     tipo: 'numero', min: 0, max: 99 },
+      ],
+      cuerpo: [
+        { col: 'id_equipo', etiqueta: 'Equipo',   tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
+        { col: 'nombre',    etiqueta: 'Nombre',   tipo: 'texto', obligatorio: true },
+        { col: 'dni',       etiqueta: 'DNI',      tipo: 'texto' },
+        { col: 'cargo',     etiqueta: 'Cargo',    tipo: 'texto' },
+        { col: 'telefono',  etiqueta: 'Teléfono', tipo: 'texto' },
+      ],
+      entrenamientos: [
+        { col: 'id_equipo', etiqueta: 'Equipo',   tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
+        { col: 'fecha',     etiqueta: 'Fecha',    tipo: 'fecha', obligatorio: true },
+        { col: 'hora',      etiqueta: 'Hora',     tipo: 'hora' },
+        { col: 'objetivo',  etiqueta: 'Objetivo', tipo: 'texto' },
+        { col: 'valoracion_cuerpo_tecnico', etiqueta: 'Valoración del cuerpo técnico', tipo: 'texto' },
+      ],
+      ejercicios: [
+        { col: 'nombre',      etiqueta: 'Nombre',      tipo: 'texto', obligatorio: true },
+        { col: 'descripcion', etiqueta: 'Descripción', tipo: 'texto' },
+        { col: 'objetivo',    etiqueta: 'Objetivo',    tipo: 'texto' },
+        { col: 'intensidad',  etiqueta: 'Intensidad',  tipo: 'opciones', opciones: ['', 'baja', 'media', 'alta'] },
+        { col: 'material',    etiqueta: 'Material',    tipo: 'texto' },
+        { col: 'video_url',   etiqueta: 'Vídeo (YouTube, Vimeo o mp4)', tipo: 'url' },
+      ],
+      lesiones: [
+        { col: 'id_jugador',          etiqueta: 'Jugador',       tipo: 'ref', ref: REF_JUGADOR, obligatorio: true },
+        { col: 'tipo',                etiqueta: 'Tipo',          tipo: 'texto', obligatorio: true },
+        { col: 'zona',                etiqueta: 'Zona',          tipo: 'texto' },
+        { col: 'gravedad',            etiqueta: 'Gravedad',      tipo: 'opciones', opciones: ['', 'leve', 'moderada', 'grave'] },
+        { col: 'fecha_inicio',        etiqueta: 'Fecha de inicio', tipo: 'fecha', obligatorio: true },
+        { col: 'fecha_alta_prevista', etiqueta: 'Alta prevista', tipo: 'fecha' },
+        { col: 'fecha_alta_real',     etiqueta: 'Alta real',     tipo: 'fecha' },
+      ],
+      // Partidos: estos campos no son todos de la tabla partido; ver guardarPartido()
+      partidos: [
+        { col: 'fecha',            etiqueta: 'Fecha',             tipo: 'fecha', obligatorio: true },
+        { col: 'competicion',      etiqueta: 'Competición',       tipo: 'texto' },
+        { col: 'jornada',          etiqueta: 'Jornada',           tipo: 'numero', min: 1 },
+        { col: 'local',            etiqueta: 'Equipo local',      tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
+        { col: 'puntos_local',     etiqueta: 'Puntos local',      tipo: 'numero', min: 0 },
+        { col: 'visitante',        etiqueta: 'Equipo visitante',  tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
+        { col: 'puntos_visitante', etiqueta: 'Puntos visitante',  tipo: 'numero', min: 0 },
+      ],
+      asistencia: [
+        { col: 'id_entrenamiento', etiqueta: 'Entrenamiento', tipo: 'ref', ref: REF_ENTRENAMIENTO, obligatorio: true },
+        { col: 'id_jugador',       etiqueta: 'Jugador',       tipo: 'ref', ref: REF_JUGADOR, obligatorio: true },
+        { col: 'presente',         etiqueta: 'Presente',      tipo: 'si_no', inicial: true },
+        { col: 'justificada',      etiqueta: 'Falta justificada (si no vino)', tipo: 'si_no' },
+        { col: 'retraso',          etiqueta: 'Retraso (si vino)', tipo: 'si_no' },
+      ],
+      incluye: [
+        { col: 'id_entrenamiento', etiqueta: 'Entrenamiento',  tipo: 'ref', ref: REF_ENTRENAMIENTO, obligatorio: true },
+        { col: 'id_ejercicio',     etiqueta: 'Ejercicio',      tipo: 'ref', ref: REF_EJERCICIO, obligatorio: true },
+        { col: 'orden',            etiqueta: 'Orden',          tipo: 'numero', min: 1, obligatorio: true },
+        { col: 'duracion',         etiqueta: 'Duración (min)', tipo: 'numero', min: 1, obligatorio: true },
+        { col: 'repeticiones',     etiqueta: 'Repeticiones',   tipo: 'numero', min: 1, inicial: 1 },
+      ],
+      disputa: [
+        { col: 'id_partido', etiqueta: 'Partido',  tipo: 'ref', ref: REF_PARTIDO, obligatorio: true },
+        { col: 'id_equipo',  etiqueta: 'Equipo',   tipo: 'ref', ref: REF_EQUIPO, obligatorio: true },
+        { col: 'es_local',   etiqueta: 'Juega de local', tipo: 'si_no' },
+        { col: 'puntos',     etiqueta: 'Puntos',   tipo: 'numero', min: 0 },
+      ],
+      estadisticas: [
+        { col: 'id_partido', etiqueta: 'Partido', tipo: 'ref', ref: REF_PARTIDO, obligatorio: true },
+        { col: 'id_jugador', etiqueta: 'Jugador', tipo: 'ref', ref: REF_JUGADOR, obligatorio: true },
+        ...[
+          ['minutos', 'Minutos', 60],
+          ['tiros_libres_intentados', 'Tiros libres intentados'], ['tiros_libres_anotados', 'Tiros libres anotados'],
+          ['tiros_2_intentados', 'Tiros de 2 intentados'],        ['tiros_2_anotados', 'Tiros de 2 anotados'],
+          ['tiros_3_intentados', 'Tiros de 3 intentados'],        ['tiros_3_anotados', 'Tiros de 3 anotados'],
+          ['rebotes', 'Rebotes'], ['asistencias', 'Asistencias'], ['robos', 'Robos'],
+          ['tapones', 'Tapones'], ['perdidas', 'Pérdidas'], ['faltas', 'Faltas', 6],
+        ].map(([col, etiqueta, max]) => ({ col, etiqueta, tipo: 'numero', min: 0, max, inicial: 0 })),
+      ],
+    };
+
+    // Un partido se guarda en DOS tablas: primero la fila de "partido" y
+    // después dos filas de "disputa" (equipo local y visitante con sus puntos).
+    async function guardarPartido(datos) {
+      if (datos.local === datos.visitante) {
+        return { error: { message: 'El equipo local y el visitante no pueden ser el mismo.' } };
+      }
+      const { data: partido, error } = await db.from('partido')
+        .insert({ fecha: datos.fecha, competicion: datos.competicion, jornada: datos.jornada })
+        .select('id_partido')     // pedimos que nos devuelva el id del partido nuevo
+        .single();
+      if (error) return { error };
+
+      return db.from('disputa').insert([
+        { id_partido: partido.id_partido, id_equipo: datos.local,     es_local: true,  puntos: datos.puntos_local },
+        { id_partido: partido.id_partido, id_equipo: datos.visitante, es_local: false, puntos: datos.puntos_visitante },
+      ]);
+    }
+
     const pestanas    = document.getElementById('pestanas');
     const titulo      = document.getElementById('titulo');
     const cabecera    = document.getElementById('cabecera');
     const cuerpoTabla = document.getElementById('cuerpo-tabla');
     const mensaje     = document.getElementById('mensaje');
-    const seccionForm = document.getElementById('seccion-formulario');
     const formulario  = document.getElementById('formulario');
+    const tituloForm  = document.getElementById('titulo-formulario');
     let seccionActual = 'equipos';
+    let versionFormulario = 0;   // sube cada vez que se construye un formulario nuevo
 
-    // 6.4) Mostrar un aviso verde (ok) o rojo (error)
+    // 6.5) Mostrar un aviso verde (ok) o rojo (error)
     function avisar(texto, tipo) {
       mensaje.textContent = texto;
       mensaje.className = tipo || '';
     }
 
-    // 6.5) Escribir un mensaje que ocupa toda la fila de la tabla
+    // Traducir los errores más comunes de la base de datos a algo comprensible
+    function explicarError(error) {
+      const explicaciones = {
+        '23505': 'Ese registro ya existe y no se puede repetir.',
+        '23514': 'Algún dato no cumple las reglas (por ejemplo, más anotados que intentados, o una fecha de alta anterior a la lesión).',
+        '23503': 'El registro relacionado no existe.',
+        '23502': 'Falta un dato obligatorio.',
+        '42501': 'No hay permiso para esta operación.',
+      };
+      if (!explicaciones[error.code]) return error.message;
+      return explicaciones[error.code] + ' (' + error.message + ')';
+    }
+
+    // 6.6) Escribir un mensaje que ocupa toda la fila de la tabla
     function filaUnica(texto, numColumnas) {
       cuerpoTabla.innerHTML = '';
       const fila = document.createElement('tr');
@@ -271,18 +396,18 @@
       cuerpoTabla.appendChild(fila);
     }
 
-    // 6.6) LEER: pide a Supabase los registros de una sección y los pinta
+    // 6.7) LEER: pide a Supabase los registros de una sección y los pinta
     async function mostrarSeccion(clave) {
       seccionActual = clave;
       const s = SECCIONES[clave];
 
-      // Marcar la pestaña activa y enseñar el formulario solo en Equipos
+      // Marcar la pestaña activa y preparar su formulario
       for (const boton of pestanas.children) {
         boton.classList.toggle('activa', boton.dataset.clave === clave);
       }
-      seccionForm.classList.toggle('oculto', clave !== 'equipos');
       titulo.textContent = s.titulo;
       avisar('');
+      construirFormulario(clave);
 
       // Cabecera de la tabla
       cabecera.innerHTML = '';
@@ -324,7 +449,61 @@
       }
     }
 
-    // 6.7) Crear un botón de pestaña por cada sección
+    // 6.8) CONSTRUIR EL FORMULARIO de una pestaña a partir de FORMULARIOS
+    async function construirFormulario(clave) {
+      const miVersion = ++versionFormulario;
+      formulario.innerHTML = '';
+      tituloForm.textContent = 'Añadir en ' + SECCIONES[clave].titulo;
+      const tiposInput = { texto: 'text', numero: 'number', fecha: 'date', hora: 'time', url: 'url', si_no: 'checkbox' };
+
+      for (const c of FORMULARIOS[clave]) {
+        const etiqueta = document.createElement('label');
+        etiqueta.htmlFor = 'campo-' + c.col;
+        etiqueta.textContent = c.etiqueta + (c.obligatorio ? ' *' : '');
+
+        let control;
+        if (c.tipo === 'opciones' || c.tipo === 'ref') {
+          control = document.createElement('select');      // desplegable
+          for (const valor of c.opciones ?? []) {
+            control.add(new Option(valor || '—', valor));
+          }
+        } else {
+          control = document.createElement('input');
+          control.type = tiposInput[c.tipo];
+          if (c.min  !== undefined) control.min  = c.min;
+          if (c.max  !== undefined) control.max  = c.max;
+          if (c.paso !== undefined) control.step = c.paso;
+          if (c.tipo === 'si_no') control.checked = !!c.inicial;
+          else if (c.inicial !== undefined) control.value = c.inicial;
+        }
+        control.id = 'campo-' + c.col;
+        control.name = c.col;
+        control.required = !!c.obligatorio;
+        formulario.append(etiqueta, control);
+      }
+
+      const boton = document.createElement('button');
+      boton.type = 'submit';
+      boton.textContent = 'Guardar';
+      formulario.appendChild(boton);
+
+      // Rellenar los desplegables de claves foráneas con datos de Supabase
+      for (const c of FORMULARIOS[clave].filter(c => c.tipo === 'ref')) {
+        const { data, error } = await db.from(c.ref.tabla).select(c.ref.select).order(c.ref.orden);
+        if (miVersion !== versionFormulario) return;   // ya se está construyendo otro formulario
+        const desplegable = formulario.elements[c.col];
+        if (error || data.length === 0) {
+          desplegable.add(new Option(error ? 'Error al cargar' : 'No hay registros todavía', ''));
+          continue;
+        }
+        desplegable.add(new Option('— elige —', ''));
+        for (const r of data) {
+          desplegable.add(new Option(c.ref.texto(r), r[c.ref.id]));   // se ve el texto, se envía el id
+        }
+      }
+    }
+
+    // 6.9) Crear un botón de pestaña por cada sección
     for (const clave in SECCIONES) {
       const boton = document.createElement('button');
       boton.textContent = SECCIONES[clave].titulo;
@@ -333,28 +512,34 @@
       pestanas.appendChild(boton);
     }
 
-    // 6.8) AÑADIR EQUIPO: al pulsar "Guardar", envía el nuevo equipo a Supabase
+    // 6.10) AÑADIR: al pulsar "Guardar", envía el registro a Supabase
     formulario.addEventListener('submit', async (evento) => {
       evento.preventDefault();          // evita que el navegador recargue la página
+      const clave = seccionActual;
 
-      const datos = Object.fromEntries(new FormData(formulario));
-      // Los campos vacíos se guardan como null (sin valor), no como texto vacío
-      for (const campo in datos) {
-        datos[campo] = datos[campo].trim() || null;
+      // Recoger los valores de los campos y convertirlos al tipo correcto
+      const datos = {};
+      for (const c of FORMULARIOS[clave]) {
+        const control = formulario.elements[c.col];
+        if (c.tipo === 'si_no') { datos[c.col] = control.checked; continue; }
+        const valor = control.value.trim();
+        if (valor === '') continue;     // vacío: no se envía (queda sin valor o con el valor por defecto)
+        datos[c.col] = (c.tipo === 'numero' || c.tipo === 'ref') ? Number(valor) : valor;
       }
 
-      const { error } = await db.from('equipo').insert(datos);
+      const { error } = clave === 'partidos'
+        ? await guardarPartido(datos)
+        : await db.from(SECCIONES[clave].tabla).insert(datos);
+
       if (error) {
-        avisar('No se pudo guardar: ' + error.message, 'error');
+        avisar('No se pudo guardar: ' + explicarError(error), 'error');
         return;
       }
-
-      formulario.reset();
-      await mostrarSeccion('equipos');  // vuelve a leer para que aparezca el nuevo
-      avisar('Equipo guardado.', 'ok');
+      await mostrarSeccion(clave);      // vuelve a leer para que aparezca el nuevo
+      avisar('Guardado.', 'ok');
     });
 
-    // 6.9) Al abrir la página, mostrar Equipos
+    // 6.11) Al abrir la página, mostrar Equipos
     mostrarSeccion('equipos');
   </script>
 </body>

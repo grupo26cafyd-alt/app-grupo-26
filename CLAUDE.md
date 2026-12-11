@@ -47,7 +47,9 @@ Pestañas:
 
 - Organización: `grupo-26` (plan gratuito). Proyecto: `app-grupo-26`,
   región `eu-west-3` (París). Migraciones aplicadas: `001_tablas`, `002_seguridad`,
-  `003_equipo_insertar_sin_login` (sin login se puede leer todo y solo añadir equipos).
+  `003_equipo_insertar_sin_login`, `004_insertar_sin_login_resto`.
+  Sin login (rol `anon`) se puede **leer y añadir** en las 11 tablas, pero
+  **no editar ni borrar**.
 - **Project URL**: `https://pvlwkgoyyxexmxrgmcjh.supabase.co`
 - **Publishable key** (pública, se puede poner en `index.html`):
   `sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n`
