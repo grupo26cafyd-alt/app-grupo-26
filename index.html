@@ -3,100 +3,253 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gestión del equipo de baloncesto</title>
+<title>Gestión de baloncesto · Grupo 26</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+  /* =================================================================
+     ESTILOS. Solo apariencia. --c es el color del equipo que se ve.
+     ================================================================= */
   :root {
-    --naranja: #e8590c; --naranja-claro: #fff1e8; --tinta: #1d2433; --gris: #6b7280;
-    --borde: #e5e7eb; --fondo: #f6f7f9; --verde: #2f9e44; --rojo: #e03131; --blanco: #fff;
+    --naranja: #e8590c; --tinta: #16203a; --gris: #6b7280; --gris-claro: #9ca3af;
+    --borde: #e7e9ee; --fondo: #f3f5f9; --verde: #2f9e44; --rojo: #e03131; --ambar: #f08c00;
+    --blanco: #fff; --sombra: 0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.06);
+    --c: var(--naranja);
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         background: var(--fondo); color: var(--tinta); font-size: 16px; }
-  header { background: var(--tinta); color: var(--blanco); padding: 14px 24px 0; position: sticky; top: 0; z-index: 5; }
-  .marca { display: flex; align-items: center; gap: 12px; }
-  .balon { font-size: 30px; }
-  h1 { margin: 0; font-size: 22px; }
-  header small { color: #cbd5e1; }
-  .marca .cambiar { margin-left: auto; display: flex; align-items: center; gap: 8px; color: #cbd5e1; font-size: 14px; }
-  .marca .cambiar select { background: #2b3446; color: var(--blanco); border-color: #3b4558; min-width: 200px; }
-  nav { display: flex; gap: 2px; margin-top: 10px; overflow-x: auto; }
-  nav button { background: none; border: 0; color: #cbd5e1; padding: 10px 14px; cursor: pointer;
-               border-bottom: 3px solid transparent; font-size: 15px; white-space: nowrap; }
-  nav button:hover { color: var(--blanco); }
-  nav button.activo { color: var(--blanco); border-bottom-color: var(--naranja); }
-  main { max-width: 1250px; margin: 0 auto; padding: 24px; }
-  h2 { margin: 0; font-size: 24px; }
-  h3 { margin: 0 0 12px; font-size: 17px; }
-  .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-  .contador { background: var(--naranja-claro); color: var(--naranja); border-radius: 20px; padding: 2px 10px; font-size: 15px; vertical-align: middle; }
-  button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--borde);
-           background: var(--blanco); color: var(--tinta); cursor: pointer; }
-  button:hover { border-color: var(--gris); }
-  button.primario { background: var(--naranja); border-color: var(--naranja); color: var(--blanco); font-weight: 600; }
-  button.primario:hover { filter: brightness(.95); }
+         background: var(--fondo); color: var(--tinta); font-size: 15px; }
+  a { color: var(--c); }
+  h1, h2, h3, h4 { margin: 0; }
+  .tenue { color: var(--gris); }
+
+  /* --- Cabecera --- */
+  header { background: linear-gradient(120deg, #0f172a, #1e293b 60%, #3b1d0f); color: var(--blanco);
+           padding: 12px 24px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 18px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; cursor: pointer; white-space: nowrap; }
+  .logo span { font-size: 26px; }
+  .migas { color: #cbd5e1; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .migas a { color: #cbd5e1; text-decoration: none; cursor: pointer; }
+  .migas a:hover { color: var(--blanco); }
+  .migas b { color: var(--blanco); }
+
+  /* --- Botones y formularios --- */
+  button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--borde);
+           background: var(--blanco); color: var(--tinta); cursor: pointer; transition: .15s; }
+  button:hover { border-color: var(--gris-claro); }
+  button.primario { background: var(--c); border-color: var(--c); color: var(--blanco); font-weight: 600; }
+  button.primario:hover { filter: brightness(.93); }
   button.peligro { color: var(--rojo); }
-  .panel { background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
-  .tabla-wrap { overflow-x: auto; background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; }
+  button.mini { padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+  input, select, textarea { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--borde);
+                            border-radius: 10px; background: var(--blanco); color: var(--tinta); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--c) 35%, transparent); border-color: var(--c); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--c); }
+  input.num { width: 50px; padding: 4px; text-align: center; }
+
+  /* --- Estructura: pantalla de inicio y pantalla de equipo con menú lateral --- */
+  #app { max-width: 1320px; margin: 0 auto; padding: 24px; }
+  .contenido { min-width: 0; }   /* deja que las tablas anchas se desplacen en vez de ensanchar la página */
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .lateral { position: sticky; top: 84px; background: var(--blanco); border-radius: 18px; box-shadow: var(--sombra); padding: 16px; }
+  .lateral-equipo { display: flex; gap: 12px; align-items: center; padding: 6px 4px 14px; border-bottom: 1px solid var(--borde); }
+  .lateral-equipo b { display: block; font-size: 16px; }
+  .lateral-equipo small { color: var(--gris); }
+  .lateral select { width: 100%; margin-top: 12px; font-size: 14px; }
+  .lateral .volver { width: 100%; margin-top: 10px; font-size: 13px; color: var(--gris); }
+  .grupo { margin: 18px 6px 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gris-claro); }
+  .item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 9px 10px;
+          border-radius: 10px; text-align: left; font-size: 15px; color: #374151; }
+  .item:hover { background: #f4f5f8; }
+  .item.activo { background: color-mix(in srgb, var(--c) 12%, white); color: var(--c); font-weight: 700; }
+  .item .ico { width: 22px; text-align: center; }
+  .item em { margin-left: auto; font-style: normal; font-size: 12px; background: #eef0f4; color: var(--gris);
+             border-radius: 20px; padding: 1px 8px; font-weight: 600; }
+  .item em.alerta { background: #ffe3e3; color: var(--rojo); }
+
+  /* --- Bloques (secciones de cada pantalla) --- */
+  .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .cabecera h2 { font-size: 26px; display: flex; align-items: center; gap: 10px; }
+  .contador { background: color-mix(in srgb, var(--c) 12%, white); color: var(--c); border-radius: 20px;
+              padding: 2px 11px; font-size: 14px; font-weight: 700; }
+  .bloque { margin-bottom: 30px; }
+  .bloque-cab { display: flex; justify-content: space-between; align-items: center; margin: 0 0 12px; gap: 10px; }
+  .bloque-cab h3 { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .bloque-cab h3 span.n { color: var(--gris-claro); font-weight: 600; font-size: 14px; }
+  .panel { background: var(--blanco); border-radius: 18px; box-shadow: var(--sombra); padding: 20px; }
+  .panel h3 { font-size: 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .vacio-caja { background: var(--blanco); border: 2px dashed var(--borde); border-radius: 18px; padding: 28px;
+                text-align: center; color: var(--gris); }
+  .vacio-caja span { font-size: 34px; display: block; margin-bottom: 6px; }
+  .rejilla-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .rejilla-anchas { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .dos-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 18px; }
+
+  /* --- Tarjetas genéricas --- */
+  .card { background: var(--blanco); border-radius: 18px; box-shadow: var(--sombra); padding: 18px; position: relative;
+          transition: transform .15s, box-shadow .15s; }
+  .card.clic { cursor: pointer; }
+  .card.clic:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(16,24,40,.12); }
+  .card-acciones { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { background: #f1f3f7; color: #4b5563; border-radius: 20px; padding: 3px 10px; font-size: 13px; text-decoration: none; }
+
+  /* Escudo del equipo y avatar con iniciales */
+  .escudo { display: grid; place-items: center; border-radius: 30%; color: var(--blanco); font-weight: 800; flex: none;
+            background: linear-gradient(135deg, var(--ec), color-mix(in srgb, var(--ec) 55%, black)); box-shadow: inset 0 -3px 0 rgba(0,0,0,.15); }
+  .avatar { display: grid; place-items: center; border-radius: 50%; font-weight: 700; flex: none;
+            background: color-mix(in srgb, var(--c) 14%, white); color: var(--c); }
+
+  /* Etiquetas de estado */
+  .etq { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+  .etq-verde { background: #e6f7ea; color: var(--verde); }
+  .etq-rojo { background: #ffe9e9; color: var(--rojo); }
+  .etq-ambar { background: #fff3db; color: var(--ambar); }
+  .etq-gris { background: #eef0f4; color: var(--gris); }
+
+  /* Mini estadísticas dentro de las tarjetas */
+  .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; text-align: center;
+          background: #f7f8fb; border-radius: 12px; padding: 8px 4px; }
+  .mini-stats b { display: block; font-size: 18px; }
+  .mini-stats span { font-size: 11px; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; }
+
+  /* --- Pantalla de inicio: Mis equipos --- */
+  .portada { background: linear-gradient(120deg, #e8590c, #f59f00); color: var(--blanco); border-radius: 22px; padding: 28px 30px;
+             margin-bottom: 26px; position: relative; overflow: hidden; }
+  .portada h1 { font-size: 30px; }
+  .portada p { margin: 6px 0 0; opacity: .92; max-width: 560px; }
+  .portada::after { content: "🏀"; position: absolute; right: 24px; top: 50%; transform: translateY(-50%) rotate(-15deg); font-size: 110px; opacity: .25; }
+  .card-equipo { padding: 0; overflow: hidden; }
+  .card-equipo .banda { height: 70px; background: linear-gradient(120deg, var(--ec), color-mix(in srgb, var(--ec) 60%, #f59f00)); }
+  .card-equipo .escudo { margin: -36px 0 0 18px; border: 4px solid var(--blanco); }
+  .card-equipo .cuerpo { padding: 10px 18px 18px; }
+  .card-equipo h3 { font-size: 19px; }
+  .card-equipo.elegido { outline: 3px solid var(--ec); }
+  .card-nuevo { border: 2px dashed #cfd5df; background: transparent; border-radius: 18px; min-height: 230px; display: grid;
+                place-content: center; gap: 6px; color: var(--gris); font-size: 16px; font-weight: 600; }
+  .card-nuevo span { font-size: 38px; color: var(--naranja); }
+  .card-nuevo:hover { border-color: var(--naranja); color: var(--naranja); }
+  .rival { display: flex; align-items: center; gap: 12px; }
+  .rival h4 { font-size: 15px; }
+  .enlace-grande { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; padding: 18px 20px; border-radius: 18px;
+                   border: 0; box-shadow: var(--sombra); font-size: 15px; }
+  .enlace-grande:hover { box-shadow: 0 10px 28px rgba(16,24,40,.12); }
+  .enlace-grande .ico { font-size: 34px; }
+  .enlace-grande .flecha { margin-left: auto; font-size: 22px; color: var(--naranja); }
+
+  /* --- Resumen del equipo --- */
+  .banner { background: linear-gradient(120deg, var(--c), color-mix(in srgb, var(--c) 55%, #0f172a)); color: var(--blanco);
+            border-radius: 22px; padding: 24px 26px; display: flex; align-items: center; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+  .banner .escudo { border: 3px solid rgba(255,255,255,.5); }
+  .banner h2 { font-size: 28px; }
+  .banner p { margin: 4px 0 0; opacity: .85; }
+  .forma { margin-left: auto; text-align: right; }
+  .forma small { display: block; opacity: .8; margin-bottom: 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .forma span.r { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; font-weight: 800; margin-left: 4px;
+                  background: rgba(255,255,255,.18); }
+  .forma span.V { background: #40c057; } .forma span.D { background: #fa5252; } .forma span.E { background: #adb5bd; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .kpi { background: var(--blanco); border-radius: 18px; box-shadow: var(--sombra); padding: 16px 18px; display: flex; gap: 14px; align-items: center; }
+  .kpi .ico { width: 46px; height: 46px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 22px;
+              background: color-mix(in srgb, var(--kc, var(--c)) 13%, white); }
+  .kpi b { display: block; font-size: 24px; line-height: 1.15; color: var(--kc, var(--tinta)); }
+  .kpi span { color: var(--gris); font-size: 13px; }
+
+  /* Fecha en bloque (entrenamientos) */
+  .fila { display: flex; gap: 14px; align-items: center; }
+  .fecha-bloque { width: 58px; flex: none; text-align: center; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--borde); }
+  .fecha-bloque small { display: block; background: var(--c); color: var(--blanco); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 3px 0; }
+  .fecha-bloque b { display: block; font-size: 24px; padding: 4px 0; }
+
+  /* Marcador (partidos) */
+  .marcador { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; text-align: center; margin: 12px 0 4px; }
+  .marcador .eq { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+  .marcador .eq small { color: var(--gris); font-weight: 500; font-size: 11px; text-transform: uppercase; }
+  .marcador .tanteo { font-size: 32px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+  .marcador .tanteo.grande { font-size: 52px; }
+  .marcador .tanteo .vs { color: var(--gris-claro); font-size: 18px; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; color: var(--gris); font-size: 13px; }
+
+  /* Barras (máximos anotadores, estadísticas) */
+  .barras { display: flex; flex-direction: column; gap: 10px; }
+  .barra { display: grid; grid-template-columns: 120px 1fr 56px; gap: 10px; align-items: center; font-size: 14px; }
+  .barra .nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barra .pista { background: #f1f3f7; border-radius: 20px; height: 12px; overflow: hidden; }
+  .barra .relleno { height: 100%; border-radius: 20px; background: linear-gradient(90deg, var(--bc, var(--c)), color-mix(in srgb, var(--bc, var(--c)) 60%, #ffd43b)); }
+  .barra b { text-align: right; }
+
+  /* Progreso de una lesión */
+  .progreso { background: #f1f3f7; border-radius: 20px; height: 8px; overflow: hidden; margin: 10px 0 4px; }
+  .progreso div { height: 100%; background: linear-gradient(90deg, var(--rojo), var(--ambar)); border-radius: 20px; }
+
+  /* Jugadores */
+  .card-jugador { text-align: center; padding-top: 22px; }
+  .card-jugador .dorsal { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center;
+                          font-size: 26px; font-weight: 800; color: var(--blanco);
+                          background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, black)); }
+  .card-jugador.lesionado .dorsal { filter: grayscale(.7); }
+  .card-jugador h4 { font-size: 17px; }
+  .card-jugador .card-acciones { justify-content: center; }
+  .pos { font-size: 12px; font-weight: 700; color: var(--c); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* Tablas */
+  .tabla-wrap { overflow-x: auto; background: var(--blanco); border-radius: 16px; box-shadow: var(--sombra); }
+  .panel .tabla-wrap { box-shadow: none; border: 1px solid var(--borde); }
   table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--borde); white-space: nowrap; }
-  th { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--gris); background: #fafafa; }
-  th.calc, td.calc { background: #fff8f3; }
-  th.calc::after { content: " ƒ"; color: var(--naranja); }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); background: #fafbfc; }
+  th.calc, td.calc { background: color-mix(in srgb, var(--c) 5%, white); }
+  th.calc::after { content: " ƒ"; color: var(--c); }
   tr:last-child td { border-bottom: 0; }
-  tfoot td { font-weight: 700; background: #fafafa; }
+  tbody tr.clic { cursor: pointer; } tbody tr.clic:hover td { background: #f8f9fb; }
+  tfoot td { font-weight: 700; background: #fafbfc; }
   td.botones { text-align: right; }
-  td.botones button { padding: 4px 9px; font-size: 13px; }
-  .vacio, .tenue { color: var(--gris); }
-  .etq { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 13px; font-weight: 600; }
-  .etq-verde { background: #ebfbee; color: var(--verde); }
-  .etq-rojo { background: #fff5f5; color: var(--rojo); }
-  .etq-gris { background: #f1f3f5; color: var(--gris); }
-  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
-  .tarjeta { background: var(--blanco); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; }
-  .tarjeta span { color: var(--gris); font-size: 14px; }
-  .tarjeta b { display: block; font-size: 30px; margin-top: 4px; }
-  .tarjeta.verde b { color: var(--verde); } .tarjeta.rojo b { color: var(--rojo); }
-  .columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
-  .columnas .panel { margin: 0; }
-  .marcador { display: flex; align-items: center; justify-content: center; gap: 24px; font-size: 20px; text-align: center; }
-  .marcador b { font-size: 40px; }
-  .leyenda { font-size: 13px; color: var(--gris); margin-top: 10px; }
-  input.num { width: 52px; padding: 4px; text-align: center; }
   #tablaStats th, #tablaStats td { padding: 6px 5px; font-size: 13px; }
   #tablaStats th { text-transform: none; }
-  .linea-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-top: 12px; }
+  .leyenda { font-size: 13px; color: var(--gris); margin-top: 10px; }
+  .linea-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-top: 14px; }
   .linea-form label { font-size: 13px; color: var(--gris); display: flex; flex-direction: column; gap: 3px; }
-  input, select, textarea { font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid var(--borde); border-radius: 8px; background: var(--blanco); }
-  input[type=checkbox] { width: 18px; height: 18px; }
-  dialog { border: 0; border-radius: 14px; padding: 22px; width: min(640px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
-  dialog::backdrop { background: rgba(15, 20, 30, .45); }
+
+  /* Ventana de formulario */
+  dialog { border: 0; border-radius: 20px; padding: 24px; width: min(660px, 94vw); box-shadow: 0 24px 70px rgba(0,0,0,.3); }
+  dialog::backdrop { background: rgba(15, 20, 30, .5); backdrop-filter: blur(2px); }
+  dialog h3 { font-size: 20px; margin-bottom: 16px; }
   .rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .rejilla label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--gris); }
+  .rejilla label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--gris); font-weight: 600; }
   .rejilla label:has(textarea) { grid-column: 1 / -1; }
-  .acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--tinta);
-           color: var(--blanco); padding: 12px 20px; border-radius: 10px; transition: transform .25s; z-index: 50; max-width: 90vw; }
-  #toast.visible { transform: translateX(-50%) translateY(0); }
+  .acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+  /* Aviso flotante */
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(140px); background: var(--tinta);
+           color: var(--blanco); padding: 12px 20px; border-radius: 12px; transition: transform .25s, opacity .25s; opacity: 0; z-index: 50; max-width: 90vw;
+           box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  #toast.visible { transform: translateX(-50%) translateY(0); opacity: 1; }
   #toast.error { background: var(--rojo); }
-  .tarjeta.club h3 { margin-bottom: 4px; }
-  .tarjeta.club p { margin: 6px 0; }
-  .tarjeta.club.elegido { border: 2px solid var(--naranja); }
-  .video { position: relative; width: 100%; max-width: 800px; aspect-ratio: 16 / 9; }
-  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 10px; }
-  a { color: var(--naranja); }
-  @media (max-width: 600px) { .rejilla { grid-template-columns: 1fr; } main { padding: 14px; } }
+
+  /* Vídeo */
+  .video { position: relative; width: 100%; max-width: 820px; aspect-ratio: 16 / 9; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 14px; }
+  .intensidad { position: absolute; top: 0; left: 18px; right: 18px; height: 4px; border-radius: 0 0 4px 4px; }
+
+  /* Móvil: el menú lateral pasa arriba */
+  @media (max-width: 860px) {
+    #app { padding: 14px; }
+    .layout { grid-template-columns: 1fr; }
+    .lateral { position: static; display: flex; gap: 6px; overflow-x: auto; padding: 10px; align-items: center; }
+    .lateral-equipo, .grupo, .lateral select { display: none; }
+    .lateral .volver { width: auto; margin: 0; white-space: nowrap; }
+    .item { width: auto; white-space: nowrap; }
+    .rejilla { grid-template-columns: 1fr; }
+    .forma { margin-left: 0; text-align: left; }
+    header { padding: 10px 14px; }
+    .texto-logo { display: none; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="marca">
-    <span class="balon">🏀</span>
-    <div><h1 id="nombreEquipo">Mi equipo</h1><small id="subEquipo"></small></div>
-    <label class="cambiar" id="cambiarClub"></label>
-  </div>
-  <nav id="menu"></nav>
+  <div class="logo" onclick="irA('equipos')"><span>🏀</span><i class="texto-logo" style="font-style:normal">Gestión de baloncesto</i></div>
+  <nav class="migas" id="migas"></nav>
 </header>
 
 <main id="app"><p class="tenue">Cargando…</p></main>
@@ -107,19 +260,17 @@
 // =====================================================================
 // 1. CONFIGURACIÓN DE SUPABASE  (proyecto app-grupo-26)
 //    Usad SOLO la clave pública (publishable). Nunca la secret key.
-//    Copia de la app anterior del grupo, adaptada a las tablas de
-//    supabase/migraciones/001_tablas.sql.
 // =====================================================================
 const SUPABASE_URL = 'https://pvlwkgoyyxexmxrgmcjh.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n';
 
-let sb = null;          // cliente de Supabase
-const DB = {};          // copia en memoria de las 11 tablas
-let EQUIPO = null;      // nuestro equipo (tipo = 'propio')
-let vista = 'clubes';   // pestaña actual
-let idClubElegido = null; // club propio que se está viendo (se recuerda en el navegador)
+let sb = null;            // cliente de Supabase
+const DB = {};            // copia en memoria de las 11 tablas
+let EQUIPO = null;        // equipo propio que se está viendo
+let vista = 'equipos';    // pantalla actual ('equipos' = pantalla de inicio)
+let idDetalle = null;     // id del jugador/entrenamiento/partido/ejercicio abierto
+let idClubElegido = null; // último equipo elegido (se recuerda en el navegador)
 try { idClubElegido = Number(localStorage.getItem('club')) || null; } catch (e) {}
-let idDetalle = null;   // id del entrenamiento/partido abierto
 
 const TABLAS = ['equipo', 'jugador', 'cuerpo_tecnico', 'entrenamiento', 'ejercicio', 'incluye',
                 'asistencia', 'lesion', 'partido', 'disputa', 'estadistica'];
@@ -133,10 +284,9 @@ async function cargarTodo() {
     if (r.error) throw new Error(`Tabla "${TABLAS[i]}": ${r.error.message}`);
     DB[TABLAS[i]] = r.data;
   });
-  // Club que se está viendo: SOLO el que se eligió en la pestaña Clubes.
-  // Si todavía no se ha elegido ninguno (o se borró), no se ve ningún club.
+  // Si el equipo elegido ya no existe (por ejemplo, se borró), se vuelve a "Mis equipos"
   EQUIPO = DB.equipo.find(e => e.tipo === 'propio' && e.id_equipo === idClubElegido) || null;
-  idClubElegido = EQUIPO?.id_equipo ?? null;
+  if (!EQUIPO) idClubElegido = null;
 }
 
 async function recargar() {
@@ -152,6 +302,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const hoy = () => new Date().toLocaleDateString('sv');            // 'AAAA-MM-DD'
 const fmtFecha = f => f ? f.split('-').reverse().join('/') : '';
 const fmtHora = h => h ? h.slice(0, 5) : '';
+const aFecha = f => new Date(f + 'T00:00:00');
+const diasEntre = (a, b) => Math.round((aFecha(b) - aFecha(a)) / 86400000);
 
 function aviso(msg, error = false) {
   const t = $('#toast');
@@ -175,21 +327,55 @@ function traducirError(err) {
 function mostrarError(e) {
   $('#app').innerHTML = `<div class="panel"><h3>No se han podido cargar los datos</h3>
     <p>${esc(e.message)}</p>
-    <p class="tenue">Comprueba SUPABASE_URL y SUPABASE_KEY, que has ejecutado schema.sql y las políticas RLS.</p></div>`;
+    <p class="tenue">Comprueba SUPABASE_URL y SUPABASE_KEY y las políticas RLS en Supabase.</p></div>`;
 }
 
 function etiqueta(texto) {
-  const color = { Disponible: 'verde', Victoria: 'verde', Recuperada: 'verde', Presente: 'verde',
-                  Lesionado: 'rojo', Derrota: 'rojo', Activa: 'rojo' }[texto] || 'gris';
+  const color = { Disponible: 'verde', Victoria: 'verde', Recuperada: 'verde', Presente: 'verde', Baja: 'verde',
+                  Lesionado: 'rojo', Derrota: 'rojo', Activa: 'rojo', Grave: 'rojo', Alta: 'rojo',
+                  Leve: 'ambar', Moderada: 'ambar', Media: 'ambar', Próximo: 'ambar' }[texto] || 'gris';
   return `<span class="etq etq-${color}">${esc(texto)}</span>`;
+}
+
+// Color de cada equipo (sale de su id, así siempre es el mismo)
+const COLORES = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#d6336c', '#0ca678', '#f08c00', '#4263eb', '#7048e8', '#e03131'];
+const colorEquipo = e => COLORES[(e?.id_equipo ?? 0) % COLORES.length];
+// Iniciales: "CB Facultad Junior" -> "FJ" (se saltan palabras cortas como CB, de, la)
+function iniciales(nombre) {
+  const palabras = String(nombre || '?').split(/\s+/).filter(Boolean);
+  const largas = palabras.filter(p => p.length > 2);
+  return ((largas.length ? largas : palabras).slice(0, 2).map(p => p[0]).join('') || '?').toUpperCase();
+}
+const escudo = (e, t = 48) => `<div class="escudo" style="--ec:${colorEquipo(e)};width:${t}px;height:${t}px;font-size:${Math.round(t * .36)}px">${esc(iniciales(e?.nombre))}</div>`;
+const avatar = (nombre, t = 44) => `<div class="avatar" style="width:${t}px;height:${t}px;font-size:${Math.round(t * .38)}px">${esc(iniciales(nombre))}</div>`;
+const vacio = (icono, texto) => `<div class="vacio-caja"><span>${icono}</span>${texto}</div>`;
+const bloque = (titulo, n, contenido, boton = '') => `
+  <section class="bloque"><div class="bloque-cab"><h3>${titulo}${n != null ? ` <span class="n">${n}</span>` : ''}</h3>${boton}</div>${contenido}</section>`;
+const cabecera = (titulo, n, boton = '') => `
+  <div class="cabecera"><h2>${titulo}${n != null ? ` <span class="contador">${n}</span>` : ''}</h2>${boton}</div>`;
+const parar = 'event.stopPropagation();';   // para que un botón dentro de una tarjeta no abra la tarjeta
+
+function bloqueFecha(f) {
+  const d = aFecha(f);
+  return `<div class="fecha-bloque"><small>${d.toLocaleDateString('es', { month: 'short' }).replace('.', '')}</small><b>${d.getDate()}</b></div>`;
+}
+
+// Barras horizontales: items = [{ nombre, valor, texto }]
+function barras(items, color) {
+  if (!items.length) return '<p class="tenue">Sin datos todavía.</p>';
+  const max = Math.max(...items.map(i => i.valor), 1);
+  return `<div class="barras" ${color ? `style="--bc:${color}"` : ''}>${items.map(i => `
+    <div class="barra"><span class="nombre">${esc(i.nombre)}</span>
+      <div class="pista"><div class="relleno" style="width:${Math.max(4, 100 * i.valor / max)}%"></div></div>
+      <b>${i.texto ?? i.valor}</b></div>`).join('')}</div>`;
 }
 
 const misJugadores = () => DB.jugador
   .filter(j => j.id_equipo === EQUIPO?.id_equipo)
   .sort((a, b) => (a.dorsal ?? 999) - (b.dorsal ?? 999));
+const jugadoresDe = idEq => DB.jugador.filter(j => j.id_equipo === idEq);
 const nombreJugador = id => DB.jugador.find(j => j.id_jugador === id)?.nombre || '¿?';
 const nombreEquipo = id => DB.equipo.find(e => e.id_equipo === id)?.nombre || '¿?';
-const nombreEjercicio = id => DB.ejercicio.find(e => e.id_ejercicio === id)?.nombre || '¿?';
 
 // =====================================================================
 // 4. ATRIBUTOS DERIVADOS: NO se guardan en la base de datos, se calculan
@@ -222,17 +408,29 @@ const porcentaje = (anotados, intentados) => intentados ? Math.round(100 * anota
 // Duración total del entrenamiento = suma de las duraciones de incluye
 const duracionTotal = idEnt => DB.incluye.filter(x => x.id_entrenamiento === idEnt).reduce((s, x) => s + (x.duracion || 0), 0);
 
-// Las 2 filas de disputa de un partido: la nuestra y la del rival
-function disputasDe(idPartido) {
+// Las 2 filas de disputa de un partido: la del equipo indicado y la del rival
+function disputasDe(idPartido, idEq = EQUIPO?.id_equipo) {
   const d = DB.disputa.filter(x => x.id_partido === idPartido);
-  return { propio: d.find(x => x.id_equipo === EQUIPO.id_equipo), rival: d.find(x => x.id_equipo !== EQUIPO.id_equipo) };
+  return { propio: d.find(x => x.id_equipo === idEq), rival: d.find(x => x.id_equipo !== idEq) };
 }
 
 // Ganador: se calcula comparando los puntos de disputa
-function resultado(idPartido) {
-  const { propio, rival } = disputasDe(idPartido);
+function resultado(idPartido, idEq = EQUIPO?.id_equipo) {
+  const { propio, rival } = disputasDe(idPartido, idEq);
   if (!propio || !rival || propio.puntos == null || rival.puntos == null) return 'Pendiente';
   return propio.puntos > rival.puntos ? 'Victoria' : propio.puntos < rival.puntos ? 'Derrota' : 'Empate';
+}
+
+// Partidos de un equipo, ordenados por fecha
+const partidosDe = idEq => DB.partido
+  .filter(p => DB.disputa.some(d => d.id_partido === p.id_partido && d.id_equipo === idEq))
+  .sort((a, b) => a.fecha.localeCompare(b.fecha));
+const partidosPropios = () => partidosDe(EQUIPO.id_equipo);
+
+function balance(idEq) {
+  const r = partidosDe(idEq).map(p => resultado(p.id_partido, idEq));
+  return { v: r.filter(x => x === 'Victoria').length, d: r.filter(x => x === 'Derrota').length,
+           jugados: r.filter(x => x !== 'Pendiente') };
 }
 
 // Estadísticas acumuladas de un jugador (totales y medias por partido)
@@ -242,17 +440,30 @@ function statsJugador(idJugador) {
   STATS.forEach(([c]) => total[c] = 0);
   filas.forEach(s => { STATS.forEach(([c]) => total[c] += s[c] || 0); total.puntos += puntos(s); });
   const pj = filas.length;
-  return { filas, pj, total, media: c => pj ? (total[c] / pj).toFixed(1) : '—' };
+  return { filas, pj, total, media: c => pj ? (total[c] / pj).toFixed(1) : '—', mediaNum: c => pj ? total[c] / pj : 0 };
 }
 
-const partidosPropios = () => DB.partido
-  .filter(p => DB.disputa.some(d => d.id_partido === p.id_partido && d.id_equipo === EQUIPO.id_equipo))
-  .sort((a, b) => a.fecha.localeCompare(b.fecha));
+// Porcentaje del tiempo de baja que ya ha pasado (para la barra de progreso)
+function progresoLesion(l) {
+  const fin = l.fecha_alta_real || l.fecha_alta_prevista;
+  if (!fin) return null;
+  const total = Math.max(1, diasEntre(l.fecha_inicio, fin));
+  return Math.min(100, Math.max(0, Math.round(100 * diasEntre(l.fecha_inicio, hoy()) / total)));
+}
+
+// Columnas de la tabla estadistica (nombre en Supabase, texto corto)
+const STATS = [
+  ['minutos', 'Min'],
+  ['tiros_libres_anotados', 'TL A'], ['tiros_libres_intentados', 'TL I'],
+  ['tiros_2_anotados', 'T2 A'], ['tiros_2_intentados', 'T2 I'],
+  ['tiros_3_anotados', 'T3 A'], ['tiros_3_intentados', 'T3 I'],
+  ['rebotes', 'Reb'], ['asistencias', 'Asist'], ['robos', 'Rob'],
+  ['tapones', 'Tap'], ['perdidas', 'Pérd'], ['faltas', 'Falt'],
+];
 
 // =====================================================================
-// 5. DEFINICIÓN DE LAS PANTALLAS SENCILLAS (una entrada por tabla)
+// 5. FORMULARIOS DE CADA TABLA
 //    Para añadir un campo: crear la columna en Supabase y añadir una línea en "campos".
-//    Para añadir una columna calculada: añadir una línea en "calculadas".
 // =====================================================================
 const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-pívot', 'Pívot'];
 const INTENSIDADES = ['Baja', 'Media', 'Alta'];
@@ -260,31 +471,19 @@ const GRAVEDADES = ['Leve', 'Moderada', 'Grave'];
 
 const ENTIDADES = {
   jugador: {
-    titulo: 'Plantilla', singular: 'jugador', tabla: 'jugador', pk: 'id_jugador', delEquipo: true,
-    filas: () => misJugadores(),
+    singular: 'jugador', tabla: 'jugador', pk: 'id_jugador', delEquipo: true,
     campos: [
       { col: 'dorsal', label: 'Dorsal', tipo: 'number' },
       { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
       { col: 'posicion', label: 'Posición', tipo: 'select', opciones: POSICIONES },
-      { col: 'dni', label: 'DNI', tipo: 'text', enTabla: false },
-      { col: 'fecha_nacimiento', label: 'Fecha nacimiento', tipo: 'date', enTabla: false },
+      { col: 'dni', label: 'DNI', tipo: 'text' },
+      { col: 'fecha_nacimiento', label: 'Fecha nacimiento', tipo: 'date' },
       { col: 'altura', label: 'Altura (m)', tipo: 'number', paso: '0.01' },
       { col: 'peso', label: 'Peso (kg)', tipo: 'number', paso: '0.1' },
     ],
-    calculadas: [
-      { label: 'Edad', valor: j => edad(j.fecha_nacimiento) },
-      { label: 'Estado', valor: j => etiqueta(estadoJugador(j.id_jugador)) },
-      { label: 'PJ', valor: j => statsJugador(j.id_jugador).pj },
-      { label: 'Pts/p', valor: j => statsJugador(j.id_jugador).media('puntos') },
-      { label: 'Reb/p', valor: j => statsJugador(j.id_jugador).media('rebotes') },
-      { label: 'Asist/p', valor: j => statsJugador(j.id_jugador).media('asistencias') },
-    ],
-    acciones: [{ texto: 'Ficha', fn: j => `irA('jugador', ${j.id_jugador})` }],
   },
-
   cuerpo_tecnico: {
-    titulo: 'Cuerpo técnico', singular: 'miembro', tabla: 'cuerpo_tecnico', pk: 'id_cuerpo_tecnico', delEquipo: true,
-    filas: () => DB.cuerpo_tecnico.filter(c => c.id_equipo === EQUIPO.id_equipo),
+    singular: 'miembro del cuerpo técnico', tabla: 'cuerpo_tecnico', pk: 'id_cuerpo_tecnico', delEquipo: true,
     campos: [
       { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
       { col: 'cargo', label: 'Cargo', tipo: 'text' },
@@ -292,30 +491,17 @@ const ENTIDADES = {
       { col: 'telefono', label: 'Teléfono', tipo: 'tel' },
     ],
   },
-
   entrenamiento: {
-    titulo: 'Entrenamientos', singular: 'entrenamiento', tabla: 'entrenamiento', pk: 'id_entrenamiento', delEquipo: true,
-    filas: () => DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo)
-      .sort((a, b) => (b.fecha + (b.hora || '')).localeCompare(a.fecha + (a.hora || ''))),
+    singular: 'entrenamiento', tabla: 'entrenamiento', pk: 'id_entrenamiento', delEquipo: true,
     campos: [
       { col: 'fecha', label: 'Fecha', tipo: 'date', req: true, defecto: hoy },
       { col: 'hora', label: 'Hora', tipo: 'time' },
       { col: 'objetivo', label: 'Objetivo', tipo: 'text' },
       { col: 'valoracion_cuerpo_tecnico', label: 'Valoración del cuerpo técnico', tipo: 'textarea' },
     ],
-    calculadas: [
-      { label: 'Duración total', valor: e => duracionTotal(e.id_entrenamiento) + ' min' },
-      { label: 'Asistencia', valor: e => {
-          const a = DB.asistencia.filter(x => x.id_entrenamiento === e.id_entrenamiento);
-          return a.length ? `${a.filter(x => x.presente).length}/${a.length}` : '—';
-        } },
-    ],
-    acciones: [{ texto: 'Abrir', fn: e => `irA('entrenamiento', ${e.id_entrenamiento})` }],
   },
-
   ejercicio: {
-    titulo: 'Catálogo de ejercicios', singular: 'ejercicio', tabla: 'ejercicio', pk: 'id_ejercicio',
-    filas: () => [...DB.ejercicio].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    singular: 'ejercicio', tabla: 'ejercicio', pk: 'id_ejercicio',
     campos: [
       { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
       { col: 'objetivo', label: 'Objetivo', tipo: 'text' },
@@ -324,27 +510,27 @@ const ENTIDADES = {
       { col: 'video_url', label: 'Vídeo explicativo (enlace de YouTube, Vimeo o .mp4)', tipo: 'url' },
       { col: 'descripcion', label: 'Descripción', tipo: 'textarea' },
     ],
-    calculadas: [
-      { label: 'Usado en', valor: e => DB.incluye.filter(x => x.id_ejercicio === e.id_ejercicio).length + ' sesiones' },
-    ],
-    acciones: [{ texto: 'Abrir', fn: e => `irA('ejercicio', ${e.id_ejercicio})` }],
   },
-
-  // Clubes propios: misma tabla equipo, pero siempre con tipo = 'propio'
+  // Equipos propios y rivales: la misma tabla equipo, cambia el "tipo"
   club: {
-    titulo: 'Clubes', singular: 'club', tabla: 'equipo', pk: 'id_equipo', fijos: { tipo: 'propio' },
-    filas: () => DB.equipo.filter(e => e.tipo === 'propio'),
+    singular: 'equipo', tabla: 'equipo', pk: 'id_equipo', fijos: { tipo: 'propio' },
     campos: [
-      { col: 'nombre', label: 'Nombre del club', tipo: 'text', req: true },
+      { col: 'nombre', label: 'Nombre del equipo', tipo: 'text', req: true },
+      { col: 'categoria', label: 'Categoría', tipo: 'text' },
+      { col: 'temporada', label: 'Temporada', tipo: 'text', defecto: '2026-27' },
+      { col: 'competicion', label: 'Competición', tipo: 'text' },
+    ],
+  },
+  rival: {
+    singular: 'rival', tabla: 'equipo', pk: 'id_equipo', fijos: { tipo: 'rival' },
+    campos: [
+      { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
       { col: 'categoria', label: 'Categoría', tipo: 'text' },
       { col: 'temporada', label: 'Temporada', tipo: 'text', defecto: '2026-27' },
     ],
   },
-
   lesion: {
-    titulo: 'Lesiones', singular: 'lesión', tabla: 'lesion', pk: 'id_lesion',
-    filas: () => DB.lesion.filter(l => misJugadores().some(j => j.id_jugador === l.id_jugador))
-      .sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio)),
+    singular: 'lesión', tabla: 'lesion', pk: 'id_lesion',
     campos: [
       { col: 'id_jugador', label: 'Jugador', tipo: 'jugador', req: true },
       { col: 'tipo', label: 'Tipo', tipo: 'text', req: true },
@@ -354,69 +540,12 @@ const ENTIDADES = {
       { col: 'fecha_alta_prevista', label: 'Alta prevista', tipo: 'date', req: true },
       { col: 'fecha_alta_real', label: 'Alta real', tipo: 'date' },
     ],
-    calculadas: [
-      { label: 'Días de baja', valor: l => Math.round((new Date(l.fecha_alta_real || l.fecha_alta_prevista || hoy()) - new Date(l.fecha_inicio)) / 86400000) },
-      { label: 'Situación', valor: l => etiqueta(lesionActiva(l.id_jugador)?.id_lesion === l.id_lesion ? 'Activa' : 'Recuperada') },
-    ],
-  },
-
-  equipo: {
-    titulo: 'Equipos (propio y rivales)', singular: 'equipo', tabla: 'equipo', pk: 'id_equipo',
-    filas: () => [...DB.equipo].sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre)),
-    campos: [
-      { col: 'nombre', label: 'Nombre', tipo: 'text', req: true },
-      { col: 'categoria', label: 'Categoría', tipo: 'text' },
-      { col: 'temporada', label: 'Temporada', tipo: 'text', defecto: '2026-27' },
-      { col: 'competicion', label: 'Competición', tipo: 'text' },
-      { col: 'tipo', label: 'Tipo', tipo: 'select', opciones: ['propio', 'rival'], req: true },
-    ],
   },
 };
 
 // =====================================================================
-// 6. COMPONENTES GENÉRICOS: tabla + formulario + borrar
+// 6. COMPONENTES GENÉRICOS: formulario + borrar
 // =====================================================================
-function mostrar(c, v) {
-  if (v == null || v === '') return '<span class="tenue">—</span>';
-  if (c.tipo === 'date') return fmtFecha(v);
-  if (c.tipo === 'time') return fmtHora(v);
-  if (c.tipo === 'jugador') return esc(nombreJugador(v));
-  if (c.tipo === 'checkbox') return v ? 'Sí' : 'No';
-  if (c.tipo === 'url') return `<a href="${esc(v)}" target="_blank" rel="noopener">▶ Ver</a>`;
-  if (c.tipo === 'textarea') return esc(String(v).length > 40 ? String(v).slice(0, 40) + '…' : v);
-  return esc(v);
-}
-
-function vistaEntidad(ent) {
-  const cfg = ENTIDADES[ent];
-  const filas = cfg.filas();
-  const calc = cfg.calculadas || [];
-  const cols = cfg.campos.filter(c => c.enTabla !== false);   // campos que se ven en la tabla
-  const ncol = cols.length + calc.length + 1;
-  return `
-    <div class="cabecera">
-      <h2>${cfg.titulo} <span class="contador">${filas.length}</span></h2>
-      <button class="primario" onclick="abrirFormulario('${ent}')">+ Añadir ${cfg.singular}</button>
-    </div>
-    <div class="tabla-wrap"><table>
-      <thead><tr>
-        ${cols.map(c => `<th>${esc(c.label)}</th>`).join('')}
-        ${calc.map(c => `<th class="calc" title="Calculado, no se guarda en la BD">${esc(c.label)}</th>`).join('')}
-        <th></th>
-      </tr></thead>
-      <tbody>
-        ${filas.map(f => `<tr>
-          ${cols.map(c => `<td>${mostrar(c, f[c.col])}</td>`).join('')}
-          ${calc.map(c => `<td class="calc">${c.valor(f)}</td>`).join('')}
-          <td class="botones">
-            ${(cfg.acciones || []).map(a => `<button onclick="${a.fn(f)}">${a.texto}</button>`).join(' ')}
-            <button onclick="abrirFormulario('${ent}', ${f[cfg.pk]})">Editar</button>
-            <button class="peligro" onclick="borrar('${ent}', ${f[cfg.pk]})">Borrar</button>
-          </td></tr>`).join('') || `<tr><td colspan="${ncol}" class="vacio">Sin datos todavía</td></tr>`}
-      </tbody>
-    </table></div>`;
-}
-
 function campoHTML(c, v) {
   const req = c.req ? 'required' : '';
   let input;
@@ -428,8 +557,6 @@ function campoHTML(c, v) {
       ${misJugadores().map(j => `<option value="${j.id_jugador}" ${j.id_jugador === v ? 'selected' : ''}>${esc((j.dorsal ?? '') + ' · ' + j.nombre)}</option>`).join('')}</select>`;
   } else if (c.tipo === 'textarea') {
     input = `<textarea name="${c.col}" rows="3" ${req}>${esc(v)}</textarea>`;
-  } else if (c.tipo === 'checkbox') {
-    input = `<input type="checkbox" name="${c.col}" ${v ? 'checked' : ''}>`;
   } else {
     const valor = c.tipo === 'time' ? fmtHora(v) : v;
     input = `<input type="${c.tipo}" name="${c.col}" value="${esc(valor)}" ${c.paso ? `step="${c.paso}"` : ''} ${req}>`;
@@ -441,8 +568,7 @@ function leerFormulario(form, campos) {
   const d = {};
   for (const c of campos) {
     const el = form.elements[c.col];
-    if (c.tipo === 'checkbox') d[c.col] = el.checked;
-    else if (el.value === '') d[c.col] = null;
+    if (el.value === '') d[c.col] = null;
     else if (c.tipo === 'number' || c.tipo === 'jugador') d[c.col] = Number(el.value);
     else d[c.col] = el.value.trim();
   }
@@ -466,7 +592,7 @@ function abrirFormulario(ent, id = null) {
   $('#frm').onsubmit = async ev => {
     ev.preventDefault();
     const datos = leerFormulario(ev.target, cfg.campos);
-    if (cfg.delEquipo) datos.id_equipo = EQUIPO.id_equipo;
+    if (cfg.delEquipo && !fila) datos.id_equipo = EQUIPO.id_equipo;
     if (cfg.fijos) Object.assign(datos, cfg.fijos);
     const { error } = fila
       ? await sb.from(cfg.tabla).update(datos).eq(cfg.pk, id)
@@ -488,73 +614,282 @@ async function borrar(ent, id) {
   await recargar();
 }
 
-// =====================================================================
-// 7. VISTA INICIO
-// =====================================================================
-const tarjeta = (titulo, valor, clase = '') => `<div class="tarjeta ${clase}"><span>${titulo}</span><b>${valor}</b></div>`;
+// Botones Editar / Borrar de una tarjeta
+const botonesEditar = (ent, id) => `
+  <button class="mini" onclick="${parar} abrirFormulario('${ent}', ${id})">✏️ Editar</button>
+  <button class="mini peligro" onclick="${parar} borrar('${ent}', ${id})">🗑 Borrar</button>`;
 
-function textoPartido(p) {
-  const { propio, rival } = disputasDe(p.id_partido);
-  if (!propio || !rival) return esc('Partido incompleto');
-  const [loc, vis] = propio.es_local ? [propio, rival] : [rival, propio];
-  return `${esc(nombreEquipo(loc.id_equipo))} <b>${loc.puntos ?? '–'}</b> – <b>${vis.puntos ?? '–'}</b> ${esc(nombreEquipo(vis.id_equipo))}`;
-}
+// =====================================================================
+// 7. PANTALLA DE INICIO: MIS EQUIPOS (propios), RIVALES y CATÁLOGO
+// =====================================================================
+function vistaEquipos() {
+  const propios = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const rivales = DB.equipo.filter(e => e.tipo === 'rival').sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-function vistaInicio() {
-  const h = hoy();
-  const jug = misJugadores();
-  const lesionados = jug.filter(j => estadoJugador(j.id_jugador) === 'Lesionado');
-  const partidos = partidosPropios();
-  const jugados = partidos.filter(p => resultado(p.id_partido) !== 'Pendiente');
-  const victorias = jugados.filter(p => resultado(p.id_partido) === 'Victoria').length;
-  const derrotas = jugados.filter(p => resultado(p.id_partido) === 'Derrota').length;
-  const ultimo = jugados[jugados.length - 1];
-  const proximo = partidos.find(p => p.fecha >= h && resultado(p.id_partido) === 'Pendiente');
-  const proxEnt = DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo && e.fecha >= h)
-    .sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')))[0];
-  const anotadores = jug.map(j => {
-    const s = DB.estadistica.filter(e => e.id_jugador === j.id_jugador);
-    const pts = s.reduce((a, e) => a + puntos(e), 0);
-    return { j, pj: s.length, pts, media: s.length ? pts / s.length : 0 };
-  }).filter(x => x.pj).sort((a, b) => b.pts - a.pts).slice(0, 5);
+  const tarjetaEquipo = c => {
+    const jug = jugadoresDe(c.id_equipo);
+    const lesionados = jug.filter(j => lesionActiva(j.id_jugador)).length;
+    const b = balance(c.id_equipo);
+    return `<article class="card clic card-equipo ${c.id_equipo === idClubElegido ? 'elegido' : ''}" style="--ec:${colorEquipo(c)}"
+               onclick="elegirClub(${c.id_equipo})">
+      <div class="banda"></div>
+      ${escudo(c, 72)}
+      <div class="cuerpo">
+        <h3>${esc(c.nombre)}</h3>
+        <p class="tenue">${esc([c.categoria, c.temporada, c.competicion].filter(Boolean).join(' · ') || 'Sin categoría')}</p>
+        <div class="mini-stats">
+          <div><b>${jug.length}</b><span>Jugadores</span></div>
+          <div><b>${b.v}-${b.d}</b><span>Balance</span></div>
+          <div><b style="color:${lesionados ? 'var(--rojo)' : 'inherit'}">${lesionados}</b><span>Lesionados</span></div>
+        </div>
+        <div class="card-acciones">
+          <button class="primario" style="--c:${colorEquipo(c)}">Entrar →</button>
+          ${botonesEditar('club', c.id_equipo)}
+        </div>
+      </div>
+    </article>`;
+  };
+
+  const tarjetaRival = r => {
+    const pj = partidosDe(r.id_equipo).length;
+    return `<div class="card"><div class="rival">${escudo(r, 44)}
+        <div><h4>${esc(r.nombre)}</h4><small class="tenue">${esc([r.categoria, r.temporada].filter(Boolean).join(' · ') || 'Rival')} · ${pj} partido${pj === 1 ? '' : 's'}</small></div></div>
+      <div class="card-acciones">${botonesEditar('rival', r.id_equipo)}</div></div>`;
+  };
 
   return `
-    <div class="tarjetas">
-      ${tarjeta('Jugadores', jug.length)}
-      ${tarjeta('Disponibles', jug.length - lesionados.length, 'verde')}
-      ${tarjeta('Lesionados', lesionados.length, 'rojo')}
-      ${tarjeta('Balance', `${victorias}V – ${derrotas}D`)}
-    </div>
-    <div class="columnas">
-      <section class="panel"><h3>Próximo entrenamiento</h3>
-        ${proxEnt ? `<p><b>${fmtFecha(proxEnt.fecha)}</b> ${fmtHora(proxEnt.hora)} · ${esc(proxEnt.objetivo || '')}</p>
-          <p class="tenue">${duracionTotal(proxEnt.id_entrenamiento)} min planificados</p>
-          <button onclick="irA('entrenamiento', ${proxEnt.id_entrenamiento})">Ver sesión</button>`
-        : '<p class="tenue">No hay entrenamientos programados.</p>'}
-      </section>
-      <section class="panel"><h3>Partidos</h3>
-        ${ultimo ? `<p>Último (${fmtFecha(ultimo.fecha)}): ${textoPartido(ultimo)} ${etiqueta(resultado(ultimo.id_partido))}</p>` : '<p class="tenue">Aún no se ha jugado ningún partido.</p>'}
-        ${proximo ? `<p>Próximo (${fmtFecha(proximo.fecha)}): ${textoPartido(proximo)}</p>` : ''}
-        <button onclick="irA('partido')">Ver partidos</button>
-      </section>
-      <section class="panel"><h3>Máximos anotadores</h3>
-        ${anotadores.length ? `<table><thead><tr><th>Jugador</th><th>PJ</th><th class="calc">Puntos</th><th class="calc">Media</th></tr></thead><tbody>
-          ${anotadores.map(a => `<tr><td>${esc(a.j.nombre)}</td><td>${a.pj}</td><td class="calc">${a.pts}</td><td class="calc">${a.media.toFixed(1)}</td></tr>`).join('')}
-          </tbody></table>` : '<p class="tenue">Sin estadísticas todavía.</p>'}
-      </section>
-      <section class="panel"><h3>Enfermería</h3>
-        ${lesionados.length ? lesionados.map(j => {
-          const l = lesionActiva(j.id_jugador);
-          return `<p>${etiqueta('Lesionado')} <b>${esc(j.nombre)}</b> · ${esc(l.tipo)} ${l.zona ? '(' + esc(l.zona) + ')' : ''}<br>
-            <span class="tenue">Alta prevista: ${fmtFecha(l.fecha_alta_prevista)}</span></p>`;
-        }).join('') : '<p class="tenue">Toda la plantilla está disponible.</p>'}
-      </section>
-    </div>`;
+    <section class="portada">
+      <h1>Mis equipos</h1>
+      <p>Elige un equipo para entrar. Dentro tendrás su resumen, plantilla, cuerpo técnico, lesiones, entrenamientos, partidos y estadísticas, cada cosa en su sección.</p>
+    </section>
+    ${bloque('🏆 Equipos propios', propios.length, `<div class="rejilla-cards">
+        ${propios.map(tarjetaEquipo).join('')}
+        <button class="card-nuevo" onclick="abrirFormulario('club')"><span>＋</span>Nuevo equipo</button>
+      </div>`)}
+    ${bloque('🆚 Rivales', rivales.length,
+      rivales.length ? `<div class="rejilla-cards">${rivales.map(tarjetaRival).join('')}</div>`
+                     : vacio('🆚', 'Todavía no hay rivales. También puedes crearlos al añadir un partido.'),
+      `<button onclick="abrirFormulario('rival')">+ Añadir rival</button>`)}
+    ${bloque('📚 Biblioteca compartida', null, `
+      <button class="enlace-grande" onclick="irA('ejercicios')"><span class="ico">📚</span>
+        <span><b>Catálogo de ejercicios</b><br><span class="tenue">${DB.ejercicio.length} ejercicios, compartidos por todos los equipos</span></span>
+        <span class="flecha">→</span></button>`)}`;
+}
+
+function elegirClub(id) {
+  idClubElegido = id;
+  try { localStorage.setItem('club', id); } catch (e) {}
+  EQUIPO = DB.equipo.find(e => e.id_equipo === id);
+  aviso('Viendo ' + EQUIPO.nombre);
+  irA('resumen');
 }
 
 // =====================================================================
-// 8. DETALLE DE ENTRENAMIENTO: ejercicios (incluye) + asistencia
+// 8. DENTRO DE UN EQUIPO: menú lateral por secciones
 // =====================================================================
+const SECCIONES = [
+  { grupo: 'General', items: [['resumen', '📊', 'Resumen']] },
+  { grupo: 'Personas', items: [['plantilla', '👥', 'Plantilla'], ['cuerpo', '🧑‍🏫', 'Cuerpo técnico'], ['lesiones', '🩹', 'Lesiones']] },
+  { grupo: 'Competición', items: [['partidos', '🏀', 'Partidos'], ['estadisticas', '📈', 'Estadísticas']] },
+  { grupo: 'Preparación', items: [['entrenamientos', '🏋️', 'Entrenamientos'], ['ejercicios', '📚', 'Ejercicios']] },
+];
+// Las fichas de detalle se marcan en el menú con su sección
+const SECCION_DE = { jugador: 'plantilla', entrenamiento: 'entrenamientos', partido: 'partidos', ejercicio: 'ejercicios' };
+const TITULOS = Object.fromEntries(SECCIONES.flatMap(g => g.items.map(([k, , t]) => [k, t])));
+
+function menuLateral() {
+  const activa = SECCION_DE[vista] || vista;
+  const nLesionados = misJugadores().filter(j => lesionActiva(j.id_jugador)).length;
+  const contadores = {
+    plantilla: misJugadores().length,
+    cuerpo: DB.cuerpo_tecnico.filter(c => c.id_equipo === EQUIPO.id_equipo).length,
+    partidos: partidosPropios().length,
+    entrenamientos: DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo).length,
+  };
+  const clubes = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return `
+    <div class="lateral-equipo">${escudo(EQUIPO, 48)}
+      <div><b>${esc(EQUIPO.nombre)}</b><small>${esc([EQUIPO.categoria, EQUIPO.temporada].filter(Boolean).join(' · '))}</small></div></div>
+    ${clubes.length > 1 ? `<select onchange="elegirClub(Number(this.value))" title="Cambiar de equipo">
+        ${clubes.map(c => `<option value="${c.id_equipo}" ${c.id_equipo === EQUIPO.id_equipo ? 'selected' : ''}>⇄ ${esc(c.nombre)}</option>`).join('')}
+      </select>` : ''}
+    <button class="volver" onclick="irA('equipos')">← Todos los equipos</button>
+    ${SECCIONES.map(g => `<p class="grupo">${g.grupo}</p>` + g.items.map(([k, ico, t]) => {
+      const badge = k === 'lesiones' ? (nLesionados ? `<em class="alerta">${nLesionados}</em>` : '')
+                  : contadores[k] != null ? `<em>${contadores[k]}</em>` : '';
+      return `<button class="item ${activa === k ? 'activo' : ''}" onclick="irA('${k}')"><span class="ico">${ico}</span>${t}${badge}</button>`;
+    }).join('')).join('')}`;
+}
+
+// =====================================================================
+// 9. SECCIÓN RESUMEN
+// =====================================================================
+const kpi = (ico, valor, texto, color) => `<div class="kpi" ${color ? `style="--kc:${color}"` : ''}><div class="ico">${ico}</div><div><b>${valor}</b><span>${texto}</span></div></div>`;
+
+// Tarjeta de un partido con marcador (se usa en Resumen, Partidos y en el detalle)
+function tarjetaPartido(p, conBotones = false, grande = false) {
+  const { propio, rival } = disputasDe(p.id_partido);
+  const res = resultado(p.id_partido);
+  const eqRiv = DB.equipo.find(e => e.id_equipo === rival?.id_equipo);
+  const [loc, vis, dLoc, dVis] = propio?.es_local !== false ? [EQUIPO, eqRiv, propio, rival] : [eqRiv, EQUIPO, rival, propio];
+  const lado = (e, txt) => `<div class="eq">${escudo(e, grande ? 64 : 46)}<span>${esc(e?.nombre || '¿?')}</span><small>${txt}</small></div>`;
+  const tanteo = dLoc?.puntos == null && dVis?.puntos == null ? '<span class="vs">VS</span>'
+               : `${dLoc?.puntos ?? '–'} <span class="vs">–</span> ${dVis?.puntos ?? '–'}`;
+  const estado = res !== 'Pendiente' ? res : p.fecha >= hoy() ? 'Próximo' : 'Sin resultado';
+  return `<article class="card ${grande ? '' : 'clic'}" ${grande ? '' : `onclick="irA('partido', ${p.id_partido})"`}>
+    <div class="meta"><span>📅 ${fmtFecha(p.fecha)}</span><span>${esc(p.competicion || '')}${p.jornada ? ' · J' + p.jornada : ''}</span></div>
+    <div class="marcador">${lado(loc, 'Local')}<div class="tanteo ${grande ? 'grande' : ''}">${tanteo}</div>${lado(vis, 'Visitante')}</div>
+    <div style="text-align:center">${etiqueta(estado)}</div>
+    ${conBotones ? `<div class="card-acciones" style="justify-content:center">
+        <button class="mini" onclick="${parar} irA('partido', ${p.id_partido})">📊 Estadísticas</button>
+        <button class="mini" onclick="${parar} abrirFormPartido(${p.id_partido})">✏️ Editar</button>
+        <button class="mini peligro" onclick="${parar} borrarPartido(${p.id_partido})">🗑 Borrar</button></div>` : ''}
+  </article>`;
+}
+
+// Tarjeta de un entrenamiento (se usa en Resumen y en Entrenamientos)
+function tarjetaEntrenamiento(e, conBotones = false) {
+  const inc = DB.incluye.filter(x => x.id_entrenamiento === e.id_entrenamiento);
+  const a = DB.asistencia.filter(x => x.id_entrenamiento === e.id_entrenamiento);
+  return `<article class="card clic" onclick="irA('entrenamiento', ${e.id_entrenamiento})">
+    <div class="fila">${bloqueFecha(e.fecha)}
+      <div><b>${esc(e.objetivo || 'Entrenamiento')}</b><br><span class="tenue">🕖 ${fmtHora(e.hora) || 'Sin hora'}</span></div></div>
+    <div class="chips"><span class="chip">⏱ ${duracionTotal(e.id_entrenamiento)} min</span>
+      <span class="chip">📋 ${inc.length} ejercicio${inc.length === 1 ? '' : 's'}</span>
+      <span class="chip">✅ ${a.length ? a.filter(x => x.presente).length + '/' + a.length + ' presentes' : 'Sin pasar lista'}</span></div>
+    ${conBotones ? `<div class="card-acciones">${botonesEditar('entrenamiento', e.id_entrenamiento)}</div>` : ''}
+  </article>`;
+}
+
+function vistaResumen() {
+  const h = hoy();
+  const jug = misJugadores();
+  const lesionados = jug.filter(j => lesionActiva(j.id_jugador));
+  const partidos = partidosPropios();
+  const b = balance(EQUIPO.id_equipo);
+  const ultimo = partidos.filter(p => resultado(p.id_partido) !== 'Pendiente').pop();
+  const proximo = partidos.find(p => p.fecha >= h && resultado(p.id_partido) === 'Pendiente');
+  const proxEnt = DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo && e.fecha >= h)
+    .sort((a, c) => (a.fecha + (a.hora || '')).localeCompare(c.fecha + (c.hora || '')))[0];
+  const forma = b.jugados.slice(-5).map(r => r[0]);   // V, D o E
+  const ptsPropios = partidos.map(p => disputasDe(p.id_partido).propio?.puntos).filter(x => x != null);
+  const asis = DB.asistencia.filter(a => DB.entrenamiento.some(e => e.id_entrenamiento === a.id_entrenamiento && e.id_equipo === EQUIPO.id_equipo));
+  const anotadores = jug.map(j => ({ j, st: statsJugador(j.id_jugador) })).filter(x => x.st.pj)
+    .sort((a, c) => c.st.total.puntos - a.st.total.puntos).slice(0, 5);
+
+  return `
+    <section class="banner">${escudo(EQUIPO, 78)}
+      <div><h2>${esc(EQUIPO.nombre)}</h2><p>${esc([EQUIPO.categoria, EQUIPO.temporada, EQUIPO.competicion].filter(Boolean).join(' · '))}</p></div>
+      <div class="forma"><small>Últimos partidos</small>${forma.length ? forma.map(r => `<span class="r ${r}">${r}</span>`).join('') : '<span class="r">–</span>'}</div>
+    </section>
+    <div class="kpis">
+      ${kpi('👥', jug.length, 'Jugadores')}
+      ${kpi('✅', jug.length - lesionados.length, 'Disponibles', 'var(--verde)')}
+      ${kpi('🩹', lesionados.length, 'Lesionados', 'var(--rojo)')}
+      ${kpi('🏆', `${b.v}–${b.d}`, b.jugados.length ? `Balance · ${Math.round(100 * b.v / b.jugados.length)}% victorias` : 'Balance')}
+      ${kpi('🏀', ptsPropios.length ? (ptsPropios.reduce((a, c) => a + c, 0) / ptsPropios.length).toFixed(1) : '—', 'Puntos por partido')}
+      ${kpi('📋', asis.length ? Math.round(100 * asis.filter(a => a.presente).length / asis.length) + '%' : '—', 'Asistencia a entrenos')}
+    </div>
+    <div class="dos-col">
+      <div>${bloque('🏀 Próximo partido', null, proximo ? tarjetaPartido(proximo) : vacio('📅', 'No hay partidos programados.'))}
+           ${bloque('🕑 Último partido', null, ultimo ? tarjetaPartido(ultimo) : vacio('🏀', 'Aún no se ha jugado ningún partido.'))}</div>
+      <div>${bloque('🏋️ Próximo entrenamiento', null, proxEnt ? tarjetaEntrenamiento(proxEnt) : vacio('🏋️', 'No hay entrenamientos programados.'))}
+           ${bloque('🩹 Enfermería', lesionados.length, lesionados.length ? `<div class="panel">${lesionados.map(j => {
+              const l = lesionActiva(j.id_jugador);
+              const pr = progresoLesion(l);
+              return `<div style="margin-bottom:14px"><div class="fila">${avatar(j.nombre, 38)}
+                <div><b>${esc(j.nombre)}</b> ${etiqueta(l.gravedad || 'Lesionado')}<br>
+                <span class="tenue">${esc(l.tipo)}${l.zona ? ' · ' + esc(l.zona) : ''}</span></div></div>
+                ${pr != null ? `<div class="progreso"><div style="width:${pr}%"></div></div>
+                <small class="tenue">Alta prevista: ${fmtFecha(l.fecha_alta_prevista)}</small>` : ''}</div>`;
+            }).join('')}</div>` : vacio('💪', 'Toda la plantilla está disponible.'))}</div>
+    </div>
+    ${bloque('🔥 Máximos anotadores', null, `<div class="panel">${barras(anotadores.map(a => ({ nombre: a.j.nombre, valor: a.st.total.puntos, texto: a.st.total.puntos + ' pts' })))}
+      <p class="leyenda">Puntos totales de la temporada (calculados a partir de las estadísticas de cada partido).</p></div>`)}`;
+}
+
+// =====================================================================
+// 10. SECCIONES DE PERSONAS: PLANTILLA, CUERPO TÉCNICO, LESIONES
+// =====================================================================
+function tarjetaJugador(j) {
+  const st = statsJugador(j.id_jugador);
+  const lesionado = lesionActiva(j.id_jugador);
+  const datos = [edad(j.fecha_nacimiento) && edad(j.fecha_nacimiento) + ' años', j.altura && j.altura + ' m', j.peso && j.peso + ' kg'].filter(Boolean).join(' · ');
+  return `<article class="card clic card-jugador ${lesionado ? 'lesionado' : ''}" onclick="irA('jugador', ${j.id_jugador})">
+    <div class="dorsal">${j.dorsal ?? '–'}</div>
+    <h4>${esc(j.nombre)}</h4>
+    <p class="tenue" style="margin:4px 0 8px;font-size:13px">${esc(datos || '—')}</p>
+    ${etiqueta(lesionado ? 'Lesionado' : 'Disponible')}
+    <div class="mini-stats"><div><b>${st.media('puntos')}</b><span>Pts</span></div><div><b>${st.media('rebotes')}</b><span>Reb</span></div><div><b>${st.media('asistencias')}</b><span>Asist</span></div></div>
+    <div class="card-acciones">${botonesEditar('jugador', j.id_jugador)}</div>
+  </article>`;
+}
+
+function vistaPlantilla() {
+  const jug = misJugadores();
+  const grupos = [...POSICIONES, null].map(pos => ({ pos, lista: jug.filter(j => pos ? j.posicion === pos : !POSICIONES.includes(j.posicion)) }))
+    .filter(g => g.lista.length);
+  const plural = { 'Base': 'Bases', 'Escolta': 'Escoltas', 'Alero': 'Aleros', 'Ala-pívot': 'Ala-pívots', 'Pívot': 'Pívots' };
+  return cabecera('👥 Plantilla', jug.length, `<button class="primario" onclick="abrirFormulario('jugador')">+ Añadir jugador</button>`) +
+    (grupos.length ? grupos.map(g => bloque(g.pos ? plural[g.pos] : 'Sin posición', g.lista.length,
+      `<div class="rejilla-cards">${g.lista.map(tarjetaJugador).join('')}</div>`)).join('')
+    : vacio('👥', 'Todavía no hay jugadores. Pulsa "+ Añadir jugador".')) +
+    '<p class="leyenda">Los jugadores se agrupan por posición. Pulsa una tarjeta para ver su ficha con las estadísticas partido a partido.</p>';
+}
+
+function vistaCuerpo() {
+  const miembros = DB.cuerpo_tecnico.filter(c => c.id_equipo === EQUIPO.id_equipo).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return cabecera('🧑‍🏫 Cuerpo técnico', miembros.length, `<button class="primario" onclick="abrirFormulario('cuerpo_tecnico')">+ Añadir miembro</button>`) +
+    (miembros.length ? `<div class="rejilla-cards">${miembros.map(c => `
+      <article class="card"><div class="fila">${avatar(c.nombre, 52)}
+        <div><h4>${esc(c.nombre)}</h4><span class="pos">${esc(c.cargo || 'Sin cargo')}</span></div></div>
+        <div class="chips">${c.telefono ? `<a class="chip" href="tel:${esc(c.telefono)}">📞 ${esc(c.telefono)}</a>` : ''}${c.dni ? `<span class="chip">🪪 ${esc(c.dni)}</span>` : ''}</div>
+        <div class="card-acciones">${botonesEditar('cuerpo_tecnico', c.id_cuerpo_tecnico)}</div>
+      </article>`).join('')}</div>`
+    : vacio('🧑‍🏫', 'Todavía no hay entrenadores ni otros miembros.'));
+}
+
+function vistaLesiones() {
+  const ids = misJugadores().map(j => j.id_jugador);
+  const todas = DB.lesion.filter(l => ids.includes(l.id_jugador)).sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
+  const activa = l => lesionActiva(l.id_jugador)?.id_lesion === l.id_lesion;
+  const activas = todas.filter(activa), historial = todas.filter(l => !activa(l));
+  const tarjeta = l => {
+    const pr = progresoLesion(l);
+    const fin = l.fecha_alta_real || l.fecha_alta_prevista;
+    const dias = Math.max(0, diasEntre(l.fecha_inicio, fin || hoy()));
+    return `<article class="card"><div class="fila">${avatar(nombreJugador(l.id_jugador), 44)}
+        <div><h4>${esc(nombreJugador(l.id_jugador))}</h4><span class="tenue">${esc(l.tipo)}${l.zona ? ' · ' + esc(l.zona) : ''}</span></div>
+        <div style="margin-left:auto">${etiqueta(l.gravedad || (activa(l) ? 'Activa' : 'Recuperada'))}</div></div>
+      ${activa(l) && pr != null ? `<div class="progreso"><div style="width:${pr}%"></div></div>
+        <small class="tenue">${pr}% de la recuperación · ${Math.max(0, diasEntre(hoy(), fin))} días para el alta</small>` : ''}
+      <div class="chips"><span class="chip">🗓 ${fmtFecha(l.fecha_inicio)}</span>
+        <span class="chip">🎯 Prevista ${fmtFecha(l.fecha_alta_prevista) || '—'}</span>
+        ${l.fecha_alta_real ? `<span class="chip">✅ Alta ${fmtFecha(l.fecha_alta_real)}</span>` : ''}
+        <span class="chip">⏳ ${dias} días de baja</span></div>
+      <div class="card-acciones">${botonesEditar('lesion', l.id_lesion)}</div></article>`;
+  };
+  return cabecera('🩹 Lesiones', todas.length, `<button class="primario" onclick="abrirFormulario('lesion')">+ Añadir lesión</button>`) +
+    bloque('🔴 Activas', activas.length, activas.length ? `<div class="rejilla-anchas">${activas.map(tarjeta).join('')}</div>` : vacio('💪', 'No hay lesiones activas.')) +
+    bloque('🟢 Recuperadas', historial.length, historial.length ? `<div class="rejilla-anchas">${historial.map(tarjeta).join('')}</div>` : vacio('📁', 'Sin lesiones anteriores.'));
+}
+
+// =====================================================================
+// 11. SECCIONES DE PREPARACIÓN: ENTRENAMIENTOS (+ detalle) y EJERCICIOS
+// =====================================================================
+function vistaEntrenamientos() {
+  const h = hoy();
+  const todos = DB.entrenamiento.filter(e => e.id_equipo === EQUIPO.id_equipo);
+  const clave = e => e.fecha + (e.hora || '');
+  const proximos = todos.filter(e => e.fecha >= h).sort((a, b) => clave(a).localeCompare(clave(b)));
+  const hechos = todos.filter(e => e.fecha < h).sort((a, b) => clave(b).localeCompare(clave(a)));
+  const lista = l => `<div class="rejilla-anchas">${l.map(e => tarjetaEntrenamiento(e, true)).join('')}</div>`;
+  return cabecera('🏋️ Entrenamientos', todos.length, `<button class="primario" onclick="abrirFormulario('entrenamiento')">+ Añadir entrenamiento</button>`) +
+    bloque('📅 Próximos', proximos.length, proximos.length ? lista(proximos) : vacio('📅', 'No hay entrenamientos programados.')) +
+    bloque('✔️ Realizados', hechos.length, hechos.length ? lista(hechos) : vacio('📁', 'Todavía no se ha hecho ningún entrenamiento.')) +
+    '<p class="leyenda">Pulsa un entrenamiento para añadir sus ejercicios y pasar lista.</p>';
+}
+
 function vistaEntrenamiento(id) {
   const e = DB.entrenamiento.find(x => x.id_entrenamiento === id);
   if (!e) return '<p>Entrenamiento no encontrado.</p>';
@@ -564,23 +899,27 @@ function vistaEntrenamiento(id) {
 
   return `
     <div class="cabecera">
-      <h2><button onclick="irA('entrenamiento')">←</button> Entrenamiento ${fmtFecha(e.fecha)} ${fmtHora(e.hora)}</h2>
-      <button onclick="abrirFormulario('entrenamiento', ${id})">Editar datos</button>
+      <h2><button onclick="irA('entrenamientos')">←</button> Entrenamiento del ${fmtFecha(e.fecha)} ${fmtHora(e.hora)}</h2>
+      <button onclick="abrirFormulario('entrenamiento', ${id})">✏️ Editar datos</button>
     </div>
-    <div class="panel">
-      <p><b>Objetivo:</b> ${esc(e.objetivo || '—')}</p>
-      <p><b>Valoración del cuerpo técnico:</b> ${esc(e.valoracion_cuerpo_tecnico || '—')}</p>
+    <div class="kpis">
+      ${kpi('🎯', esc(e.objetivo || '—'), 'Objetivo')}
+      ${kpi('⏱', duracionTotal(id) + ' min', 'Duración total (calculada)')}
+      ${kpi('📋', inc.length, 'Ejercicios')}
+      ${kpi('✅', asis.length ? asis.filter(a => a.presente).length + '/' + asis.length : '—', 'Presentes')}
     </div>
+    ${e.valoracion_cuerpo_tecnico ? `<div class="panel" style="margin-bottom:18px"><h3>💬 Valoración del cuerpo técnico</h3>${esc(e.valoracion_cuerpo_tecnico)}</div>` : ''}
 
-    <div class="panel"><h3>Ejercicios de la sesión</h3>
+    <div class="panel" style="margin-bottom:18px"><h3>📋 Ejercicios de la sesión</h3>
       <div class="tabla-wrap"><table>
         <thead><tr><th>Orden</th><th>Ejercicio</th><th>Intensidad</th><th>Duración</th><th>Repeticiones</th><th></th></tr></thead>
         <tbody>${inc.map(x => {
           const ej = DB.ejercicio.find(y => y.id_ejercicio === x.id_ejercicio) || {};
-          return `<tr><td>${x.orden ?? '—'}</td><td><a href="#" onclick="irA('ejercicio', ${x.id_ejercicio}); return false">${esc(ej.nombre)}</a>${ej.video_url ? ' ▶' : ''}</td><td>${esc(ej.intensidad || '—')}</td>
+          return `<tr><td>${x.orden ?? '—'}</td><td><a href="#" onclick="irA('ejercicio', ${x.id_ejercicio}); return false">${esc(ej.nombre)}</a>${ej.video_url ? ' ▶' : ''}</td>
+            <td>${ej.intensidad ? etiqueta(ej.intensidad) : '—'}</td>
             <td>${x.duracion} min</td><td>${x.repeticiones ?? '—'}</td>
-            <td class="botones"><button class="peligro" onclick="quitarEjercicio(${id}, ${x.id_ejercicio})">Quitar</button></td></tr>`;
-        }).join('') || '<tr><td colspan="6" class="vacio">Sin ejercicios todavía</td></tr>'}</tbody>
+            <td class="botones"><button class="mini peligro" onclick="quitarEjercicio(${id}, ${x.id_ejercicio})">Quitar</button></td></tr>`;
+        }).join('') || '<tr><td colspan="6" class="tenue">Sin ejercicios todavía</td></tr>'}</tbody>
         <tfoot><tr><td colspan="3">Duración total (calculada)</td><td class="calc">${duracionTotal(id)} min</td><td colspan="2"></td></tr></tfoot>
       </table></div>
       <form class="linea-form" onsubmit="anadirEjercicio(event, ${id})">
@@ -593,7 +932,7 @@ function vistaEntrenamiento(id) {
       </form>
     </div>
 
-    <div class="panel"><h3>Asistencia</h3>
+    <div class="panel"><h3>✅ Pase de lista</h3>
       <div class="tabla-wrap"><table>
         <thead><tr><th>Dorsal</th><th>Jugador</th><th class="calc">Estado</th><th>Presente</th><th>Justificada</th><th>Retraso</th></tr></thead>
         <tbody>${misJugadores().map(j => {
@@ -606,7 +945,7 @@ function vistaEntrenamiento(id) {
             <td><input type="checkbox" name="presente" ${presente ? 'checked' : ''}></td>
             <td><input type="checkbox" name="justificada" ${justificada ? 'checked' : ''}></td>
             <td><input type="checkbox" name="retraso" ${a?.retraso ? 'checked' : ''}></td></tr>`;
-        }).join('')}</tbody>
+        }).join('') || '<tr><td colspan="6" class="tenue">Este equipo no tiene jugadores.</td></tr>'}</tbody>
       </table></div>
       <p class="leyenda">${asis.length ? `Registrada: ${asis.filter(a => a.presente).length} de ${asis.length} presentes.` : 'Asistencia aún sin registrar (valores propuestos).'}
         "Justificada" solo cuenta si no vino y "Retraso" solo si vino.</p>
@@ -648,35 +987,82 @@ async function guardarAsistencia(idEnt) {
       retraso: presente && tr.querySelector('[name=retraso]').checked,
     };
   });
+  if (!filas.length) return aviso('Este equipo no tiene jugadores', true);
   const { error } = await sb.from('asistencia').upsert(filas, { onConflict: 'id_jugador,id_entrenamiento' });
   if (error) return aviso(traducirError(error), true);
   aviso('Asistencia guardada ✓');
   await recargar();
 }
 
-// =====================================================================
-// 9. PARTIDOS: lista, formulario (partido + 2 filas de disputa) y estadísticas
-// =====================================================================
-function vistaPartidos() {
-  const partidos = [...partidosPropios()].reverse();
+function vistaEjercicios() {
+  const lista = [...DB.ejercicio].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const colorInt = { Baja: 'var(--verde)', Media: 'var(--ambar)', Alta: 'var(--rojo)' };
+  const grupos = [...INTENSIDADES, null].map(i => ({ i, l: lista.filter(e => i ? e.intensidad === i : !INTENSIDADES.includes(e.intensidad)) })).filter(g => g.l.length);
+  const tarjeta = e => {
+    const usos = DB.incluye.filter(x => x.id_ejercicio === e.id_ejercicio).length;
+    return `<article class="card clic" onclick="irA('ejercicio', ${e.id_ejercicio})">
+      <div class="intensidad" style="background:${colorInt[e.intensidad] || 'var(--borde)'}"></div>
+      <h4 style="margin-top:4px">${esc(e.nombre)}</h4>
+      <p class="tenue" style="margin:6px 0 0">${esc(e.objetivo || 'Sin objetivo')}</p>
+      <div class="chips">${e.material ? `<span class="chip">🧰 ${esc(e.material)}</span>` : ''}
+        ${e.video_url ? '<span class="chip">▶ Vídeo</span>' : ''}<span class="chip">🔁 ${usos} ${usos === 1 ? 'sesión' : 'sesiones'}</span></div>
+      <div class="card-acciones">${botonesEditar('ejercicio', e.id_ejercicio)}</div></article>`;
+  };
+  return (EQUIPO ? '' : `<button onclick="irA('equipos')" style="margin-bottom:14px">← Mis equipos</button>`) +
+    cabecera('📚 Catálogo de ejercicios', lista.length, `<button class="primario" onclick="abrirFormulario('ejercicio')">+ Añadir ejercicio</button>`) +
+    '<p class="tenue" style="margin-top:-8px">Compartido por todos los equipos. Se añaden a una sesión desde la ficha de cada entrenamiento.</p>' +
+    (grupos.length ? grupos.map(g => bloque(g.i ? `${{ Baja: '🟢', Media: '🟠', Alta: '🔴' }[g.i]} Intensidad ${g.i.toLowerCase()}` : 'Sin intensidad', g.l.length,
+      `<div class="rejilla-cards">${g.l.map(tarjeta).join('')}</div>`)).join('') : vacio('📚', 'El catálogo está vacío.'));
+}
+
+// Convierte un enlace de YouTube/Vimeo en un reproductor incrustado
+function htmlVideo(url) {
+  if (!url) return '<p class="tenue">Este ejercicio no tiene vídeo. Pulsa "Editar" para añadir el enlace.</p>';
+  let m;
+  if ((m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) {
+    return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
+  }
+  if ((m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/))) {
+    return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen></iframe></div>`;
+  }
+  if (/^https?:\/\/.+\.(mp4|webm|ogg)(\?|$)/i.test(url)) return `<video src="${esc(url)}" controls style="width:100%;max-width:820px;border-radius:14px"></video>`;
+  if (/^https?:\/\//i.test(url)) return `<p><a href="${esc(url)}" target="_blank" rel="noopener">▶ Abrir el vídeo en otra pestaña</a></p>`;
+  return '<p class="tenue">El enlace del vídeo no es válido.</p>';
+}
+
+function vistaEjercicio(id) {
+  const e = DB.ejercicio.find(x => x.id_ejercicio === id);
+  if (!e) return '<p>Ejercicio no encontrado.</p>';
   return `
     <div class="cabecera">
-      <h2>Partidos <span class="contador">${partidos.length}</span></h2>
-      <button class="primario" onclick="abrirFormPartido()">+ Añadir partido</button>
+      <h2><button onclick="irA('ejercicios')">←</button> ${esc(e.nombre)}</h2>
+      <button onclick="abrirFormulario('ejercicio', ${id})">✏️ Editar</button>
     </div>
-    <div class="tabla-wrap"><table>
-      <thead><tr><th>Fecha</th><th>Competición</th><th>Jornada</th><th>Rival</th><th>Jugamos</th><th>Marcador</th><th class="calc">Resultado</th><th></th></tr></thead>
-      <tbody>${partidos.map(p => {
-        const { propio, rival } = disputasDe(p.id_partido);
-        return `<tr><td>${fmtFecha(p.fecha)}</td><td>${esc(p.competicion || '—')}</td><td>${p.jornada ?? '—'}</td>
-          <td>${rival ? esc(nombreEquipo(rival.id_equipo)) : '—'}</td><td>${propio ? (propio.es_local ? 'local' : 'visitante') : '—'}</td>
-          <td>${propio?.puntos ?? '–'} – ${rival?.puntos ?? '–'}</td>
-          <td class="calc">${etiqueta(resultado(p.id_partido))}</td>
-          <td class="botones"><button onclick="irA('partido', ${p.id_partido})">Estadísticas</button>
-            <button onclick="abrirFormPartido(${p.id_partido})">Editar</button>
-            <button class="peligro" onclick="borrarPartido(${p.id_partido})">Borrar</button></td></tr>`;
-      }).join('') || '<tr><td colspan="8" class="vacio">Sin partidos todavía</td></tr>'}</tbody>
-    </table></div>`;
+    <div class="kpis">
+      ${kpi('🎯', esc(e.objetivo || '—'), 'Objetivo')}
+      ${kpi('⚡', esc(e.intensidad || '—'), 'Intensidad')}
+      ${kpi('🧰', esc(e.material || '—'), 'Material')}
+      ${kpi('🔁', DB.incluye.filter(x => x.id_ejercicio === id).length, 'Sesiones en las que se usa')}
+    </div>
+    ${e.descripcion ? `<div class="panel" style="margin-bottom:18px"><h3>📝 Descripción</h3>${esc(e.descripcion)}</div>` : ''}
+    <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>`;
+}
+
+// =====================================================================
+// 12. SECCIONES DE COMPETICIÓN: PARTIDOS (+ estadísticas) y ESTADÍSTICAS
+// =====================================================================
+function vistaPartidos() {
+  const h = hoy();
+  const todos = partidosPropios();
+  const proximos = todos.filter(p => resultado(p.id_partido) === 'Pendiente' && p.fecha >= h);
+  const jugados = todos.filter(p => !proximos.includes(p)).reverse();
+  const b = balance(EQUIPO.id_equipo);
+  const lista = l => `<div class="rejilla-anchas">${l.map(p => tarjetaPartido(p, true)).join('')}</div>`;
+  return cabecera('🏀 Partidos', todos.length, `<button class="primario" onclick="abrirFormPartido()">+ Añadir partido</button>`) +
+    `<div class="kpis">${kpi('✅', b.v, 'Victorias', 'var(--verde)')}${kpi('❌', b.d, 'Derrotas', 'var(--rojo)')}${kpi('📅', proximos.length, 'Por jugar')}</div>` +
+    bloque('📅 Próximos', proximos.length, proximos.length ? lista(proximos) : vacio('📅', 'No hay partidos programados.')) +
+    bloque('✔️ Jugados', jugados.length, jugados.length ? lista(jugados) : vacio('🏀', 'Aún no se ha jugado ningún partido.'));
 }
 
 function abrirFormPartido(id = null) {
@@ -688,7 +1074,7 @@ function abrirFormPartido(id = null) {
       <h3>${p ? 'Editar' : 'Nuevo'} partido</h3>
       <div class="rejilla">
         <label>Fecha *<input type="date" name="fecha" required value="${p ? p.fecha : hoy()}"></label>
-        <label>Competición<input name="competicion" value="${esc(p?.competicion ?? 'Liga Universitaria')}"></label>
+        <label>Competición<input name="competicion" value="${esc(p?.competicion ?? EQUIPO.competicion ?? '')}"></label>
         <label>Jornada<input type="number" name="jornada" min="1" value="${p?.jornada ?? ''}"></label>
         <label>Jugamos como *<select name="local_visitante" required>
           <option value="local" ${d.propio?.es_local === true ? 'selected' : ''}>local</option>
@@ -764,18 +1150,9 @@ async function borrarPartido(id) {
   if (!confirm('¿Borrar el partido con su marcador y estadísticas?')) return;
   const { error } = await sb.from('partido').delete().eq('id_partido', id);
   if (error) return aviso(traducirError(error), true);
+  if (vista === 'partido') vista = 'partidos';
   await recargar();
 }
-
-// Columnas de la tabla estadistica (nombre en Supabase, texto corto)
-const STATS = [
-  ['minutos', 'Min'],
-  ['tiros_libres_anotados', 'TL A'], ['tiros_libres_intentados', 'TL I'],
-  ['tiros_2_anotados', 'T2 A'], ['tiros_2_intentados', 'T2 I'],
-  ['tiros_3_anotados', 'T3 A'], ['tiros_3_intentados', 'T3 I'],
-  ['rebotes', 'Reb'], ['asistencias', 'Asist'], ['robos', 'Rob'],
-  ['tapones', 'Tap'], ['perdidas', 'Pérd'], ['faltas', 'Falt'],
-];
 
 function celdasCalculadas(s) {
   return `<td class="calc"><b>${puntos(s)}</b></td>
@@ -794,19 +1171,19 @@ function vistaPartido(id) {
       ${STATS.map(([col]) => `<td><input type="number" min="0" class="num" data-c="${col}" value="${s[col] || ''}" oninput="recalcular()"></td>`).join('')}
       ${celdasCalculadas(s)}</tr>`;
   }).join('');
-  const sumaPuntos = DB.estadistica.filter(e => e.id_partido === id).reduce((a, e) => a + puntos(e), 0);
+  const sumaPuntos = DB.estadistica.filter(e => e.id_partido === id && misJugadores().some(j => j.id_jugador === e.id_jugador)).reduce((a, e) => a + puntos(e), 0);
 
   return `
     <div class="cabecera">
-      <h2><button onclick="irA('partido')">←</button> Jornada ${p.jornada ?? '—'} · ${esc(p.competicion || '')} · ${fmtFecha(p.fecha)}</h2>
-      <button onclick="abrirFormPartido(${id})">Editar partido</button>
+      <h2><button onclick="irA('partidos')">←</button> ${p.jornada ? 'Jornada ' + p.jornada + ' · ' : ''}${esc(p.competicion || 'Partido')}</h2>
+      <button onclick="abrirFormPartido(${id})">✏️ Editar partido</button>
     </div>
-    <div class="panel"><div class="marcador"><div>${textoPartido(p)}</div>${etiqueta(resultado(id))}</div></div>
-    <div class="panel"><h3>Estadísticas individuales</h3>
+    <div style="margin-bottom:18px">${tarjetaPartido(p, false, true)}</div>
+    <div class="panel"><h3>📊 Estadísticas individuales</h3>
       <div class="tabla-wrap"><table id="tablaStats">
         <thead><tr><th>#</th><th>Jugador</th>${STATS.map(([, t]) => `<th>${t}</th>`).join('')}
           <th class="calc">Pts</th><th class="calc">%TL</th><th class="calc">%T2</th><th class="calc">%T3</th></tr></thead>
-        <tbody>${filasStats}</tbody>
+        <tbody>${filasStats || `<tr><td colspan="${STATS.length + 6}" class="tenue">Este equipo no tiene jugadores.</td></tr>`}</tbody>
         <tfoot><tr id="totales"></tr></tfoot>
       </table></div>
       <p class="leyenda">A = anotados, I = intentados. Columnas ƒ calculadas en el navegador (no se guardan).
@@ -826,7 +1203,7 @@ function leerFilaStats(tr) {
 function recalcular() {
   const total = {};
   STATS.forEach(([c]) => total[c] = 0);
-  document.querySelectorAll('#tablaStats tbody tr').forEach(tr => {
+  document.querySelectorAll('#tablaStats tbody tr[data-j]').forEach(tr => {
     const s = leerFilaStats(tr);
     STATS.forEach(([c]) => total[c] += s[c]);
     tr.querySelectorAll('td.calc').forEach(td => td.remove());
@@ -838,7 +1215,7 @@ function recalcular() {
 
 async function guardarEstadisticas(idPartido) {
   const filas = [];
-  document.querySelectorAll('#tablaStats tbody tr').forEach(tr => {
+  document.querySelectorAll('#tablaStats tbody tr[data-j]').forEach(tr => {
     const idJ = Number(tr.dataset.j);
     const s = leerFilaStats(tr);
     const tieneDatos = Object.values(s).some(v => v > 0);
@@ -852,45 +1229,35 @@ async function guardarEstadisticas(idPartido) {
   await recargar();
 }
 
-// =====================================================================
-// 10. CLUBES: elegir qué club propio se ve y crear clubes nuevos
-// =====================================================================
-function vistaClubes() {
-  const clubes = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
-  return `
-    <div class="cabecera">
-      <h2>Mis clubes <span class="contador">${clubes.length}</span></h2>
-      <button class="primario" onclick="abrirFormulario('club')">+ Añadir club propio</button>
-    </div>
-    <p class="tenue">${EQUIPO
-      ? 'Estás viendo <b>' + esc(EQUIPO.nombre) + '</b>. Para cambiar de club, pulsa "Entrar" en otro (o usa el desplegable de arriba).'
-      : 'Elige un club para entrar. Después verás sus pestañas (Inicio, Plantilla, Entrenamientos…) solo con los datos de ese club.'}</p>
-    <div class="tarjetas">
-      ${clubes.map(c => {
-        const nJug = DB.jugador.filter(j => j.id_equipo === c.id_equipo).length;
-        const elegido = c.id_equipo === EQUIPO?.id_equipo;
-        return `<div class="tarjeta club ${elegido ? 'elegido' : ''}">
-          <h3>${esc(c.nombre)}</h3>
-          <p class="tenue">${esc([c.categoria, c.temporada].filter(Boolean).join(' · ') || 'Sin categoría')}</p>
-          <p>${nJug} jugadores</p>
-          ${elegido ? etiqueta('Viendo ahora') + ' ' : ''}<button class="primario" onclick="elegirClub(${c.id_equipo})">${elegido ? 'Ir al inicio' : 'Entrar'}</button>
-          <button onclick="abrirFormulario('club', ${c.id_equipo})">Editar</button>
-        </div>`;
-      }).join('') || '<p class="tenue">Todavía no hay ningún club propio. Crea el primero.</p>'}
-    </div>`;
+// Estadísticas de toda la plantilla: líderes y tabla de medias
+function vistaEstadisticas() {
+  const filas = misJugadores().map(j => ({ j, st: statsJugador(j.id_jugador) }));
+  const conPartidos = filas.filter(f => f.st.pj);
+  const lideres = (col, color) => barras(conPartidos.map(f => ({ nombre: f.j.nombre, valor: f.st.mediaNum(col), texto: f.st.media(col) }))
+    .sort((a, b) => b.valor - a.valor).slice(0, 5), color);
+  return cabecera('📈 Estadísticas', null) +
+    (conPartidos.length ? `
+    <div class="dos-col">
+      <div class="panel"><h3>🔥 Puntos por partido</h3>${lideres('puntos', 'var(--c)')}</div>
+      <div class="panel"><h3>🙌 Rebotes por partido</h3>${lideres('rebotes', '#1c7ed6')}</div>
+      <div class="panel"><h3>🎯 Asistencias por partido</h3>${lideres('asistencias', '#2f9e44')}</div>
+      <div class="panel"><h3>🧤 Robos por partido</h3>${lideres('robos', '#ae3ec9')}</div>
+    </div>` : vacio('📈', 'Todavía no hay estadísticas. Se rellenan desde cada partido (botón "📊 Estadísticas").')) +
+    bloque('📋 Medias por jugador', filas.length, `<div class="tabla-wrap"><table>
+      <thead><tr><th>#</th><th>Jugador</th><th>PJ</th><th>Min</th><th class="calc">Pts</th><th>Reb</th><th>Asist</th><th>Rob</th><th>Tap</th><th>Pérd</th><th>Falt</th>
+        <th class="calc">%TL</th><th class="calc">%T2</th><th class="calc">%T3</th></tr></thead>
+      <tbody>${filas.map(({ j, st }) => `<tr class="clic" onclick="irA('jugador', ${j.id_jugador})">
+        <td>${j.dorsal ?? ''}</td><td><b>${esc(j.nombre)}</b></td><td>${st.pj}</td><td>${st.media('minutos')}</td>
+        <td class="calc"><b>${st.media('puntos')}</b></td><td>${st.media('rebotes')}</td><td>${st.media('asistencias')}</td><td>${st.media('robos')}</td>
+        <td>${st.media('tapones')}</td><td>${st.media('perdidas')}</td><td>${st.media('faltas')}</td>
+        <td class="calc">${porcentaje(st.total.tiros_libres_anotados, st.total.tiros_libres_intentados)}</td>
+        <td class="calc">${porcentaje(st.total.tiros_2_anotados, st.total.tiros_2_intentados)}</td>
+        <td class="calc">${porcentaje(st.total.tiros_3_anotados, st.total.tiros_3_intentados)}</td></tr>`).join('')
+        || `<tr><td colspan="14" class="tenue">Este equipo no tiene jugadores.</td></tr>`}</tbody>
+    </table></div><p class="leyenda">Medias por partido jugado; los porcentajes son de toda la temporada. Pulsa un jugador para ver su ficha.</p>`);
 }
 
-function elegirClub(id) {
-  idClubElegido = id;
-  try { localStorage.setItem('club', id); } catch (e) {}
-  EQUIPO = DB.equipo.find(e => e.id_equipo === id);
-  aviso('Viendo ' + EQUIPO.nombre);
-  irA('inicio');
-}
-
-// =====================================================================
-// 11. FICHA DEL JUGADOR: datos + estadísticas individuales partido a partido
-// =====================================================================
+// Ficha del jugador: datos + estadísticas individuales partido a partido
 function vistaJugador(id) {
   const j = DB.jugador.find(x => x.id_jugador === id);
   if (!j) return '<p>Jugador no encontrado.</p>';
@@ -902,85 +1269,58 @@ function vistaJugador(id) {
   const pctAsis = asis.length ? Math.round(100 * asis.filter(a => a.presente).length / asis.length) + '%' : '—';
   const medias = {};
   STATS.forEach(([c]) => medias[c] = st.media(c));
+  const lesiones = DB.lesion.filter(l => l.id_jugador === id).sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
 
   return `
     <div class="cabecera">
-      <h2><button onclick="irA('jugador')">←</button> #${j.dorsal ?? ''} ${esc(j.nombre)} ${etiqueta(estadoJugador(id))}</h2>
-      <button onclick="abrirFormulario('jugador', ${id})">Editar datos</button>
+      <h2><button onclick="irA('plantilla')">←</button> Ficha del jugador</h2>
+      <button onclick="abrirFormulario('jugador', ${id})">✏️ Editar datos</button>
     </div>
-    <p class="tenue">${esc(j.posicion || 'Sin posición')} · ${edad(j.fecha_nacimiento) || '?'} años · ${j.altura ?? '?'} m · ${j.peso ?? '?'} kg</p>
-    <div class="tarjetas">
-      ${tarjeta('Partidos jugados', st.pj)}
-      ${tarjeta('Puntos por partido', st.media('puntos'))}
-      ${tarjeta('Rebotes por partido', st.media('rebotes'))}
-      ${tarjeta('Asistencias por partido', st.media('asistencias'))}
-      ${tarjeta('Minutos por partido', st.media('minutos'))}
-      ${tarjeta('Asistencia a entrenos', pctAsis)}
+    <section class="banner">
+      <div class="escudo" style="--ec:var(--c);width:84px;height:84px;font-size:34px;border-radius:50%">${j.dorsal ?? '–'}</div>
+      <div><h2>${esc(j.nombre)}</h2><p>${esc(j.posicion || 'Sin posición')} · ${edad(j.fecha_nacimiento) || '?'} años · ${j.altura ?? '?'} m · ${j.peso ?? '?'} kg</p></div>
+      <div class="forma">${etiqueta(estadoJugador(id))}</div>
+    </section>
+    <div class="kpis">
+      ${kpi('🏀', st.pj, 'Partidos jugados')}
+      ${kpi('🔥', st.media('puntos'), 'Puntos por partido')}
+      ${kpi('🙌', st.media('rebotes'), 'Rebotes por partido')}
+      ${kpi('🎯', st.media('asistencias'), 'Asistencias por partido')}
+      ${kpi('⏱', st.media('minutos'), 'Minutos por partido')}
+      ${kpi('✅', pctAsis, 'Asistencia a entrenos')}
     </div>
-    <div class="panel"><h3>Estadísticas partido a partido</h3>
+    <div class="panel" style="margin-bottom:18px"><h3>📊 Estadísticas partido a partido</h3>
       <div class="tabla-wrap"><table id="tablaStats">
         <thead><tr><th>Fecha</th><th>Rival</th><th class="calc">Res.</th>${STATS.map(([, t]) => `<th>${t}</th>`).join('')}
           <th class="calc">Pts</th><th class="calc">%TL</th><th class="calc">%T2</th><th class="calc">%T3</th></tr></thead>
         <tbody>${filas.map(({ s, p }) => {
-          const rival = disputasDe(p.id_partido).rival;
+          const rival = disputasDe(p.id_partido, j.id_equipo).rival;
           return `<tr><td><a href="#" onclick="irA('partido', ${p.id_partido}); return false">${fmtFecha(p.fecha)}</a></td>
-            <td>${rival ? esc(nombreEquipo(rival.id_equipo)) : '—'}</td><td class="calc">${etiqueta(resultado(p.id_partido))}</td>
+            <td>${rival ? esc(nombreEquipo(rival.id_equipo)) : '—'}</td><td class="calc">${etiqueta(resultado(p.id_partido, j.id_equipo))}</td>
             ${STATS.map(([c]) => `<td>${s[c] ?? 0}</td>`).join('')}${celdasCalculadas(s)}</tr>`;
-        }).join('') || `<tr><td colspan="${STATS.length + 7}" class="vacio">Todavía no ha jugado ningún partido</td></tr>`}</tbody>
+        }).join('') || `<tr><td colspan="${STATS.length + 7}" class="tenue">Todavía no ha jugado ningún partido</td></tr>`}</tbody>
         ${st.pj ? `<tfoot>
           <tr><td colspan="3">Total</td>${STATS.map(([c]) => `<td>${st.total[c]}</td>`).join('')}${celdasCalculadas(st.total)}</tr>
           <tr><td colspan="3">Media por partido</td>${STATS.map(([c]) => `<td>${medias[c]}</td>`).join('')}
             <td class="calc"><b>${st.media('puntos')}</b></td><td class="calc" colspan="3"></td></tr>
         </tfoot>` : ''}
       </table></div>
-      <p class="leyenda">Todo se calcula a partir de la tabla <b>estadistica</b> (correspondencia Juegan); no se guardan totales ni medias.</p>
-    </div>`;
-}
-
-// =====================================================================
-// 12. FICHA DEL EJERCICIO: datos + vídeo explicativo
-// =====================================================================
-
-// Convierte un enlace de YouTube/Vimeo en un reproductor incrustado
-function htmlVideo(url) {
-  if (!url) return '<p class="tenue">Este ejercicio no tiene vídeo. Pulsa "Editar" para añadir el enlace.</p>';
-  let m;
-  if ((m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/))) {
-    return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
-  }
-  if ((m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/))) {
-    return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen></iframe></div>`;
-  }
-  if (/\.(mp4|webm|ogg)(\?|$)/i.test(url)) return `<video src="${esc(url)}" controls style="width:100%;max-width:800px;border-radius:10px"></video>`;
-  return `<p><a href="${esc(url)}" target="_blank" rel="noopener">▶ Abrir el vídeo en otra pestaña</a></p>`;
-}
-
-function vistaEjercicio(id) {
-  const e = DB.ejercicio.find(x => x.id_ejercicio === id);
-  if (!e) return '<p>Ejercicio no encontrado.</p>';
-  return `
-    <div class="cabecera">
-      <h2><button onclick="irA('ejercicio')">←</button> ${esc(e.nombre)}</h2>
-      <button onclick="abrirFormulario('ejercicio', ${id})">Editar</button>
+      <p class="leyenda">Todo se calcula a partir de la tabla <b>estadistica</b>; no se guardan totales ni medias.</p>
     </div>
-    <div class="panel">
-      <p><b>Objetivo:</b> ${esc(e.objetivo || '—')} · <b>Intensidad:</b> ${esc(e.intensidad || '—')} · <b>Material:</b> ${esc(e.material || '—')}</p>
-      <p><b>Descripción:</b> ${esc(e.descripcion || '—')}</p>
-    </div>
-    <div class="panel"><h3>Vídeo explicativo</h3>${htmlVideo(e.video_url)}
-      ${e.video_url ? `<p class="leyenda"><a href="${esc(e.video_url)}" target="_blank" rel="noopener">Abrir el enlace original</a></p>` : ''}
-    </div>`;
+    ${bloque('🩹 Historial de lesiones', lesiones.length, lesiones.length ? `<div class="chips">${lesiones.map(l =>
+      `<span class="chip">${esc(l.tipo)}${l.zona ? ' · ' + esc(l.zona) : ''} · ${fmtFecha(l.fecha_inicio)}</span>`).join('')}</div>` : '<p class="tenue">Sin lesiones.</p>')}`;
 }
 
 // =====================================================================
 // 13. NAVEGACIÓN Y ARRANQUE
 // =====================================================================
-const MENU = [
-  ['clubes', 'Clubes'], ['inicio', 'Inicio'], ['jugador', 'Plantilla'], ['cuerpo_tecnico', 'Cuerpo técnico'],
-  ['entrenamiento', 'Entrenamientos'], ['ejercicio', 'Ejercicios'], ['lesion', 'Lesiones'],
-  ['partido', 'Partidos'], ['equipo', 'Equipos'],
-];
+const VISTAS = {
+  equipos: vistaEquipos, resumen: vistaResumen, plantilla: vistaPlantilla, cuerpo: vistaCuerpo, lesiones: vistaLesiones,
+  partidos: vistaPartidos, estadisticas: vistaEstadisticas, entrenamientos: vistaEntrenamientos, ejercicios: vistaEjercicios,
+  // fichas de detalle (reciben el id)
+  jugador: vistaJugador, entrenamiento: vistaEntrenamiento, partido: vistaPartido, ejercicio: vistaEjercicio,
+};
+const SIN_EQUIPO = ['equipos', 'ejercicios', 'ejercicio'];   // pantallas que se pueden ver sin haber entrado en un equipo
 
 function irA(v, id = null) {
   vista = v;
@@ -990,40 +1330,27 @@ function irA(v, id = null) {
 }
 
 function render() {
-  // Sin club elegido, solo se puede estar en la pestaña Clubes
-  if (!EQUIPO) { vista = 'clubes'; idDetalle = null; }
-  const menu = EQUIPO ? MENU : MENU.filter(([k]) => k === 'clubes');
-  $('#menu').innerHTML = menu.map(([k, t]) => `<button class="${vista === k ? 'activo' : ''}" onclick="irA('${k}')">${t}</button>`).join('');
-  $('#nombreEquipo').textContent = EQUIPO?.nombre || 'Elige un club';
-  $('#subEquipo').textContent = EQUIPO ? [EQUIPO.categoria, EQUIPO.temporada].filter(Boolean).join(' · ') : '';
+  if (!EQUIPO && !SIN_EQUIPO.includes(vista)) { vista = 'equipos'; idDetalle = null; }
+  const dentro = EQUIPO && vista !== 'equipos';   // dentro de un equipo: con menú lateral
 
-  // Desplegable de la cabecera para cambiar de club desde cualquier pestaña
-  const clubes = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
-  $('#cambiarClub').innerHTML = EQUIPO && clubes.length > 1
-    ? `Club: <select onchange="elegirClub(Number(this.value))">
-        ${clubes.map(c => `<option value="${c.id_equipo}" ${c.id_equipo === EQUIPO.id_equipo ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
-      </select>`
-    : '';
+  // Color de toda la pantalla: el del equipo en el que se ha entrado
+  document.documentElement.style.setProperty('--c', dentro ? colorEquipo(EQUIPO) : '#e8590c');
 
-  let html;
-  if (vista === 'clubes') html = vistaClubes();
-  else if (vista === 'inicio') html = vistaInicio();
-  else if (vista === 'jugador' && idDetalle) html = vistaJugador(idDetalle);
-  else if (vista === 'ejercicio' && idDetalle) html = vistaEjercicio(idDetalle);
-  else if (vista === 'entrenamiento' && idDetalle) html = vistaEntrenamiento(idDetalle);
-  else if (vista === 'partido') html = idDetalle ? vistaPartido(idDetalle) : vistaPartidos();
-  else html = vistaEntidad(vista);
-  $('#app').innerHTML = html;
-  if (vista === 'partido' && idDetalle) recalcular();
+  // Migas de pan: Mis equipos › Equipo › Sección
+  const seccion = TITULOS[SECCION_DE[vista] || vista];
+  $('#migas').innerHTML = `<a onclick="irA('equipos')">Mis equipos</a>` +
+    (dentro ? ` › <a onclick="irA('resumen')">${esc(EQUIPO.nombre)}</a>` : '') +
+    (seccion && vista !== 'equipos' ? ` › <b>${seccion}</b>` : '');
+
+  const html = VISTAS[vista](idDetalle);
+  $('#app').innerHTML = dentro
+    ? `<div class="layout"><aside class="lateral">${menuLateral()}</aside><div class="contenido">${html}</div></div>`
+    : html;
+  if (vista === 'partido') recalcular();
 }
 
 async function iniciar() {
   if (!window.supabase) return mostrarError(new Error('No se ha podido cargar la librería de Supabase (¿hay conexión a internet?).'));
-  if (SUPABASE_URL.includes('TU-PROYECTO')) {
-    $('#app').innerHTML = `<div class="panel"><h3>Falta conectar Supabase</h3>
-      <p>Edita <code>SUPABASE_URL</code> y <code>SUPABASE_KEY</code> al principio del &lt;script&gt; de index.html.</p></div>`;
-    return;
-  }
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   await recargar();
 }
