@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Club de baloncesto · Equipos</title>
+
+  <!-- 1) ESTILOS: solo apariencia, no afectan al funcionamiento -->
+  <style>
+    body   { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1     { color: #c4500c; }
+    table  { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
+    th, td { border-bottom: 1px solid #ddd; padding: .5rem; text-align: left; }
+    th     { background: #f4f4f4; }
+    form   { display: grid; grid-template-columns: 140px 1fr; gap: .5rem 1rem; max-width: 500px; }
+    button { grid-column: 2; padding: .6rem; background: #c4500c; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    #mensaje       { margin-top: 1rem; font-weight: bold; }
+    .error         { color: #b00020; }
+    .ok            { color: #1b7f3b; }
+  </style>
+</head>
+<body>
+  <h1>Equipos</h1>
+
+  <!-- 2) TABLA donde se pintan los equipos que vienen de Supabase -->
+  <table>
+    <thead>
+      <tr><th>Nombre</th><th>Categoría</th><th>Temporada</th><th>Competición</th><th>Tipo</th></tr>
+    </thead>
+    <tbody id="cuerpo-tabla">
+      <tr><td colspan="5">Cargando…</td></tr>
+    </tbody>
+  </table>
+
+  <!-- 3) FORMULARIO para añadir un equipo nuevo.
+       Cada "name" coincide con el nombre de una columna de la tabla equipo. -->
+  <h2>Añadir equipo</h2>
+  <form id="formulario">
+    <label for="nombre">Nombre *</label>
+    <input id="nombre" name="nombre" required>
+
+    <label for="categoria">Categoría</label>
+    <input id="categoria" name="categoria" placeholder="Junior, Senior…">
+
+    <label for="temporada">Temporada</label>
+    <input id="temporada" name="temporada" placeholder="2026-2027">
+
+    <label for="competicion">Competición</label>
+    <input id="competicion" name="competicion">
+
+    <label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo">
+      <option value="propio">Propio</option>
+      <option value="rival">Rival</option>
+    </select>
+
+    <button type="submit">Guardar</button>
+  </form>
+  <p id="mensaje"></p>
+
+  <!-- 4) LIBRERÍA supabase-js cargada desde un CDN (no hace falta instalar nada) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- 5) NUESTRO CÓDIGO -->
+  <script>
+    // 5.1) Conexión. La publishable key es PÚBLICA: puede estar aquí.
+    //      La secret key NUNCA se pone en esta página.
+    const SUPABASE_URL = 'https://pvlwkgoyyxexmxrgmcjh.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const cuerpoTabla = document.getElementById('cuerpo-tabla');
+    const formulario  = document.getElementById('formulario');
+    const mensaje     = document.getElementById('mensaje');
+
+    // 5.2) Mostrar un aviso verde (ok) o rojo (error) debajo del formulario
+    function avisar(texto, tipo) {
+      mensaje.textContent = texto;
+      mensaje.className = tipo;
+    }
+
+    // 5.3) LEER: pide los equipos a Supabase y los pinta en la tabla
+    async function cargarEquipos() {
+      const { data, error } = await db
+        .from('equipo')
+        .select('nombre, categoria, temporada, competicion, tipo')
+        .order('nombre');
+
+      if (error) {
+        cuerpoTabla.innerHTML = '<tr><td colspan="5">No se pudieron cargar los equipos.</td></tr>';
+        avisar('Error al leer: ' + error.message, 'error');
+        return;
+      }
+
+      if (data.length === 0) {
+        cuerpoTabla.innerHTML = '<tr><td colspan="5">Todavía no hay equipos.</td></tr>';
+        return;
+      }
+
+      cuerpoTabla.innerHTML = '';
+      for (const equipo of data) {
+        const fila = document.createElement('tr');
+        for (const valor of [equipo.nombre, equipo.categoria, equipo.temporada, equipo.competicion, equipo.tipo]) {
+          const celda = document.createElement('td');
+          celda.textContent = valor ?? '—';   // textContent evita que se ejecute HTML escrito por un usuario
+          fila.appendChild(celda);
+        }
+        cuerpoTabla.appendChild(fila);
+      }
+    }
+
+    // 5.4) AÑADIR: al pulsar "Guardar", envía el nuevo equipo a Supabase
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();          // evita que el navegador recargue la página
+
+      const datos = Object.fromEntries(new FormData(formulario));
+      // Los campos vacíos se guardan como null (sin valor), no como texto vacío
+      for (const campo in datos) {
+        datos[campo] = datos[campo].trim() || null;
+      }
+
+      const { error } = await db.from('equipo').insert(datos);
+
+      if (error) {
+        avisar('No se pudo guardar: ' + error.message, 'error');
+        return;
+      }
+
+      avisar('Equipo guardado.', 'ok');
+      formulario.reset();
+      cargarEquipos();                  // vuelve a leer para que aparezca el nuevo
+    });
+
+    // 5.5) Al abrir la página, cargar los equipos
+    cargarEquipos();
+  </script>
+</body>
+</html>
