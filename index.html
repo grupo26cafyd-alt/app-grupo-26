@@ -18,6 +18,8 @@
   .balon { font-size: 30px; }
   h1 { margin: 0; font-size: 22px; }
   header small { color: #cbd5e1; }
+  .marca .cambiar { margin-left: auto; display: flex; align-items: center; gap: 8px; color: #cbd5e1; font-size: 14px; }
+  .marca .cambiar select { background: #2b3446; color: var(--blanco); border-color: #3b4558; min-width: 200px; }
   nav { display: flex; gap: 2px; margin-top: 10px; overflow-x: auto; }
   nav button { background: none; border: 0; color: #cbd5e1; padding: 10px 14px; cursor: pointer;
                border-bottom: 3px solid transparent; font-size: 15px; white-space: nowrap; }
@@ -92,6 +94,7 @@
   <div class="marca">
     <span class="balon">🏀</span>
     <div><h1 id="nombreEquipo">Mi equipo</h1><small id="subEquipo"></small></div>
+    <label class="cambiar" id="cambiarClub"></label>
   </div>
   <nav id="menu"></nav>
 </header>
@@ -130,10 +133,10 @@ async function cargarTodo() {
     if (r.error) throw new Error(`Tabla "${TABLAS[i]}": ${r.error.message}`);
     DB[TABLAS[i]] = r.data;
   });
-  // Club que se está viendo: el elegido en la pestaña Clubes o, si no hay, el más reciente
-  const propios = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => b.id_equipo - a.id_equipo);
-  EQUIPO = propios.find(e => e.id_equipo === idClubElegido) || propios[0] || null;
-  idClubElegido = EQUIPO?.id_equipo ?? null;   // así no cambia de club al crear uno nuevo
+  // Club que se está viendo: SOLO el que se eligió en la pestaña Clubes.
+  // Si todavía no se ha elegido ninguno (o se borró), no se ve ningún club.
+  EQUIPO = DB.equipo.find(e => e.tipo === 'propio' && e.id_equipo === idClubElegido) || null;
+  idClubElegido = EQUIPO?.id_equipo ?? null;
 }
 
 async function recargar() {
@@ -859,7 +862,9 @@ function vistaClubes() {
       <h2>Mis clubes <span class="contador">${clubes.length}</span></h2>
       <button class="primario" onclick="abrirFormulario('club')">+ Añadir club propio</button>
     </div>
-    <p class="tenue">Elige qué club quieres ver. El resto de pestañas muestran solo los datos del club elegido.</p>
+    <p class="tenue">${EQUIPO
+      ? 'Estás viendo <b>' + esc(EQUIPO.nombre) + '</b>. Para cambiar de club, pulsa "Entrar" en otro (o usa el desplegable de arriba).'
+      : 'Elige un club para entrar. Después verás sus pestañas (Inicio, Plantilla, Entrenamientos…) solo con los datos de ese club.'}</p>
     <div class="tarjetas">
       ${clubes.map(c => {
         const nJug = DB.jugador.filter(j => j.id_equipo === c.id_equipo).length;
@@ -868,7 +873,7 @@ function vistaClubes() {
           <h3>${esc(c.nombre)}</h3>
           <p class="tenue">${esc([c.categoria, c.temporada].filter(Boolean).join(' · ') || 'Sin categoría')}</p>
           <p>${nJug} jugadores</p>
-          ${elegido ? etiqueta('Viendo ahora') : `<button class="primario" onclick="elegirClub(${c.id_equipo})">Ver este club</button>`}
+          ${elegido ? etiqueta('Viendo ahora') + ' ' : ''}<button class="primario" onclick="elegirClub(${c.id_equipo})">${elegido ? 'Ir al inicio' : 'Entrar'}</button>
           <button onclick="abrirFormulario('club', ${c.id_equipo})">Editar</button>
         </div>`;
       }).join('') || '<p class="tenue">Todavía no hay ningún club propio. Crea el primero.</p>'}
@@ -985,13 +990,23 @@ function irA(v, id = null) {
 }
 
 function render() {
-  $('#menu').innerHTML = MENU.map(([k, t]) => `<button class="${vista === k ? 'activo' : ''}" onclick="irA('${k}')">${t}</button>`).join('');
-  $('#nombreEquipo').textContent = EQUIPO?.nombre || 'Sin equipo propio';
+  // Sin club elegido, solo se puede estar en la pestaña Clubes
+  if (!EQUIPO) { vista = 'clubes'; idDetalle = null; }
+  const menu = EQUIPO ? MENU : MENU.filter(([k]) => k === 'clubes');
+  $('#menu').innerHTML = menu.map(([k, t]) => `<button class="${vista === k ? 'activo' : ''}" onclick="irA('${k}')">${t}</button>`).join('');
+  $('#nombreEquipo').textContent = EQUIPO?.nombre || 'Elige un club';
   $('#subEquipo').textContent = EQUIPO ? [EQUIPO.categoria, EQUIPO.temporada].filter(Boolean).join(' · ') : '';
+
+  // Desplegable de la cabecera para cambiar de club desde cualquier pestaña
+  const clubes = DB.equipo.filter(e => e.tipo === 'propio').sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('#cambiarClub').innerHTML = EQUIPO && clubes.length > 1
+    ? `Club: <select onchange="elegirClub(Number(this.value))">
+        ${clubes.map(c => `<option value="${c.id_equipo}" ${c.id_equipo === EQUIPO.id_equipo ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+      </select>`
+    : '';
 
   let html;
   if (vista === 'clubes') html = vistaClubes();
-  else if (!EQUIPO && vista !== 'equipo') html = `<div class="panel">Primero crea tu club en la pestaña <b>Clubes</b>.</div>`;
   else if (vista === 'inicio') html = vistaInicio();
   else if (vista === 'jugador' && idDetalle) html = vistaJugador(idDetalle);
   else if (vista === 'ejercicio' && idDetalle) html = vistaEjercicio(idDetalle);

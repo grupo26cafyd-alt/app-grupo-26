@@ -1,5 +1,5 @@
 -- =====================================================================
--- 005_editar_borrar_sin_login.sql — PROPUESTA, pendiente de aprobación
+-- 005_editar_borrar_sin_login.sql — APROBADA por el grupo y aplicada
 --
 -- La app copiada tiene botones de Editar y Borrar, y guarda la asistencia
 -- y las estadísticas con "upsert" (crear o, si ya existe, actualizar).
