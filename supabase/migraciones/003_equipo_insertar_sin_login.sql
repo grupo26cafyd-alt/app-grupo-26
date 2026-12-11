@@ -1,5 +1,5 @@
 -- =====================================================================
--- 003_equipo_insertar_sin_login.sql — PROPUESTA, pendiente de aprobación
+-- 003_equipo_insertar_sin_login.sql — APROBADA y aplicada en Supabase
 --
 -- Problema: index.html no tiene login, así que usa el rol "anon".
 -- Con 002_seguridad.sql, "anon" puede LEER equipo pero no AÑADIR.
