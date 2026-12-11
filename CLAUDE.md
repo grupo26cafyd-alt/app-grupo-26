@@ -43,6 +43,24 @@ Pestañas:
 - Base de datos PostgreSQL en **Supabase**. Los scripts SQL están en
   `supabase/migraciones/` (se ejecutan a mano en el SQL Editor de Supabase).
 
+### Conexión a Supabase
+
+- Organización: `grupo-26` (plan gratuito). Proyecto: `app-grupo-26`,
+  región `eu-west-3` (París). Migraciones aplicadas: `001_tablas`, `002_seguridad`.
+- **Project URL**: `https://pvlwkgoyyxexmxrgmcjh.supabase.co`
+- **Publishable key** (pública, se puede poner en `index.html`):
+  `sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n`
+
+```js
+const supabase = window.supabase.createClient(
+  'https://pvlwkgoyyxexmxrgmcjh.supabase.co',
+  'sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n'
+);
+```
+
+La **secret key** no se apunta aquí ni se usa nunca: daría acceso total
+saltándose las políticas RLS.
+
 ## Modelo de datos (resumen)
 
 11 tablas. **Sus nombres no se cambian.** Nombres en español, en minúsculas y
