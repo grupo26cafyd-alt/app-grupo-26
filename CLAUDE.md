@@ -46,19 +46,21 @@ Pestañas:
 ## Modelo de datos (resumen)
 
 11 tablas. **Sus nombres no se cambian.** Nombres en español, en minúsculas y
-sin tildes. Diagrama entidad-relación: `docs/modelo-er.png`.
+sin tildes. Diagrama entidad-relación: `docs/modelo-er.png`. Las claves
+primarias se llaman `id_<tabla>` (p. ej. `id_jugador`) y las foráneas igual
+que la clave a la que apuntan.
 
 Entidades (8):
 
 | Tabla            | Qué guarda                                         | Depende de                 |
 |------------------|----------------------------------------------------|----------------------------|
-| `equipo`         | Clubes propios (`es_propio = true`) y rivales      | —                          |
+| `equipo`         | Clubes propios (`tipo = 'propio'`) y rivales       | —                          |
 | `jugador`        | Jugadores de un equipo                             | `equipo`                   |
 | `cuerpo_tecnico` | Entrenadores y demás miembros de un equipo         | `equipo`                   |
 | `entrenamiento`  | Sesiones de entrenamiento de un equipo             | `equipo`                   |
 | `ejercicio`      | Catálogo reutilizable de ejercicios (+ vídeo)      | —                          |
 | `lesion`         | Lesiones de un jugador (alta prevista y real)      | `jugador`                  |
-| `partido`        | Datos del partido (fecha, lugar, competición)      | —                          |
+| `partido`        | Datos del partido (fecha, competición, jornada)    | —                          |
 | `asistencia`     | Pase de lista de un jugador en un entrenamiento    | `jugador`, `entrenamiento` |
 
 Correspondencias N:M (3):
@@ -66,13 +68,13 @@ Correspondencias N:M (3):
 | Tabla         | Une                          | Atributos propios                             |
 |---------------|------------------------------|-----------------------------------------------|
 | `incluye`     | `entrenamiento` ↔ `ejercicio`| orden, duración, repeticiones                 |
-| `disputa`     | `equipo` ↔ `partido`         | puntos, si juega de local                     |
+| `disputa`     | `equipo` ↔ `partido`         | puntos, local/visitante (`es_local`)          |
 | `estadistica` | `jugador` ↔ `partido`        | minutos, tiros, rebotes, asistencias, etc.    |
 
 **Atributos derivados**: NO se guardan en la base de datos, se calculan en el
 JavaScript de `index.html`. Por ejemplo: estado del jugador (según lesiones
 activas), duración total de un entrenamiento, resultado del partido
-(comparando puntos en `disputa`), puntos y porcentajes de tiro de un jugador,
+(comparando puntos en `disputa`), duración total, puntos y porcentajes de tiro de un jugador,
 balance de victorias y derrotas, totales y medias.
 
 ## Reglas para trabajar en este proyecto
