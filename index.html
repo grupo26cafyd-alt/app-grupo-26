@@ -31,32 +31,6 @@
   .migas a { color: #cbd5e1; text-decoration: none; cursor: pointer; }
   .migas a:hover { color: var(--blanco); }
   .migas b { color: var(--blanco); }
-  .usuario { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #cbd5e1; white-space: nowrap; }
-  .usuario button { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); color: var(--blanco); padding: 6px 12px; }
-  .usuario button:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.4); }
-
-  /* --- Pantalla de acceso (iniciar sesión / crear cuenta) --- */
-  .acceso { max-width: 920px; margin: 30px auto; display: grid; grid-template-columns: 1fr 1fr; background: var(--blanco);
-            border-radius: 24px; overflow: hidden; box-shadow: 0 20px 60px rgba(16,24,40,.15); }
-  .acceso-portada { background: linear-gradient(150deg, #e8590c, #f59f00); color: var(--blanco); padding: 40px 36px; position: relative; overflow: hidden; }
-  .acceso-portada h1 { font-size: 30px; line-height: 1.15; }
-  .acceso-portada p { opacity: .92; line-height: 1.5; }
-  .acceso-portada ul { padding-left: 0; list-style: none; margin: 22px 0 0; display: grid; gap: 10px; }
-  .acceso-portada::after { content: "🏀"; position: absolute; right: -30px; bottom: -40px; font-size: 190px; opacity: .2; transform: rotate(-15deg); }
-  .acceso-form { padding: 36px; }
-  .pestanas { display: grid; grid-template-columns: 1fr 1fr; background: #f1f3f7; border-radius: 12px; padding: 4px; margin-bottom: 24px; }
-  .pestanas button { border: 0; background: none; border-radius: 9px; font-weight: 600; color: var(--gris); }
-  .pestanas button.activa { background: var(--blanco); color: var(--tinta); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
-  .acceso-form h2 { font-size: 22px; margin-bottom: 4px; }
-  .acceso-form form { display: grid; gap: 14px; margin-top: 18px; }
-  .acceso-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; color: var(--gris); }
-  .acceso-form input { padding: 11px 12px; }
-  .acceso-form button.primario { padding: 12px; font-size: 15px; margin-top: 4px; }
-  .mensaje { border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.45; }
-  .mensaje.error { background: #ffe9e9; color: #b42318; }
-  .mensaje.ok { background: #e6f7ea; color: #1e6b2e; }
-  .cambiar-modo { text-align: center; font-size: 14px; color: var(--gris); margin-top: 16px; }
-  .cambiar-modo a { cursor: pointer; font-weight: 600; }
 
   /* --- Botones y formularios --- */
   button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--borde);
@@ -275,11 +249,6 @@
     .forma { margin-left: 0; text-align: left; }
     header { padding: 10px 14px; }
     .texto-logo { display: none; }
-    .acceso { grid-template-columns: 1fr; margin: 0; }
-    .acceso-portada { padding: 26px; }
-    .acceso-portada ul { display: none; }
-    .acceso-form { padding: 24px; }
-    .usuario .correo { display: none; }
   }
 </style>
 </head>
@@ -288,7 +257,6 @@
 <header>
   <div class="logo" onclick="irA('equipos')"><span>🏀</span><i class="texto-logo" style="font-style:normal">Gestión de baloncesto</i></div>
   <nav class="migas" id="migas"></nav>
-  <div class="usuario" id="usuario"></div>
 </header>
 
 <main id="app"><p class="tenue">Cargando…</p></main>
@@ -312,15 +280,8 @@ const DB = {};            // copia en memoria de las 11 tablas
 let EQUIPO = null;        // equipo propio que se está viendo
 let vista = 'equipos';    // pantalla actual ('equipos' = pantalla de inicio)
 let idDetalle = null;     // id del jugador/entrenamiento/partido/ejercicio abierto
-let USUARIO = null;       // entrenador que ha iniciado sesión (null = nadie)
-let idClubElegido = null; // último equipo elegido (se recuerda en el navegador, uno por usuario)
-
-// Recordar el último equipo elegido. La clave lleva el id del usuario para que
-// dos entrenadores que usen el mismo ordenador no se mezclen.
-const claveClub = () => 'club:' + USUARIO.id;
-function leerClubGuardado() {
-  try { return Number(localStorage.getItem(claveClub())) || null; } catch (e) { return null; }
-}
+let idClubElegido = null; // último equipo elegido (se recuerda en el navegador)
+try { idClubElegido = Number(localStorage.getItem('club')) || null; } catch (e) {}
 
 const TABLAS = ['equipo', 'jugador', 'cuerpo_tecnico', 'entrenamiento', 'ejercicio', 'incluye',
                 'asistencia', 'lesion', 'partido', 'disputa', 'estadistica'];
@@ -377,8 +338,7 @@ function traducirError(err) {
 function mostrarError(e) {
   $('#app').innerHTML = `<div class="panel"><h3>No se han podido cargar los datos</h3>
     <p>${esc(e.message)}</p>
-    <p class="tenue">Comprueba SUPABASE_URL y SUPABASE_KEY y las políticas RLS en Supabase.</p>
-    ${USUARIO ? '<button onclick="cerrarSesion()">Cerrar sesión</button>' : ''}</div>`;
+    <p class="tenue">Comprueba SUPABASE_URL y SUPABASE_KEY y las políticas RLS en Supabase.</p></div>`;
 }
 
 function etiqueta(texto) {
@@ -712,7 +672,6 @@ function vistaEquipos() {
     <section class="portada">
       <h1>Mis equipos</h1>
       <p>Elige un equipo para entrar. Dentro tendrás su resumen, plantilla, cuerpo técnico, lesiones, entrenamientos, partidos y estadísticas, cada cosa en su sección.</p>
-      ${propios.length ? '' : '<p style="margin-top:12px;font-weight:700">👋 Todavía no tienes equipos: pulsa «Nuevo equipo» para crear el primero.</p>'}
     </section>
     ${bloque('🏆 Equipos propios', propios.length, `<div class="rejilla-cards">
         ${propios.map(tarjetaEquipo).join('')}
@@ -730,7 +689,7 @@ function vistaEquipos() {
 
 function elegirClub(id) {
   idClubElegido = id;
-  try { localStorage.setItem(claveClub(), id); } catch (e) {}
+  try { localStorage.setItem('club', id); } catch (e) {}
   EQUIPO = DB.equipo.find(e => e.id_equipo === id);
   aviso('Viendo ' + EQUIPO.nombre);
   irA('resumen');
@@ -1448,119 +1407,8 @@ function vistaJugador(id) {
 }
 
 // =====================================================================
-// 14. NAVEGACIÓN Y ARRANQUE
+// 13. NAVEGACIÓN Y ARRANQUE
 // =====================================================================
-// =====================================================================
-// 13. INICIO DE SESIÓN (Supabase Auth)
-//     Es lo primero que se ve. Cada entrenador entra con su correo y su
-//     contraseña. Las políticas RLS de Supabase hacen que cada uno reciba
-//     SOLO sus equipos, jugadores, partidos... (migración 006).
-// =====================================================================
-let modoAcceso = 'entrar';   // 'entrar' (ya tengo cuenta) o 'registro' (crear cuenta)
-
-function mostrarAcceso(modo = modoAcceso, mensaje = null) {
-  modoAcceso = modo;
-  const registro = modo === 'registro';
-  document.documentElement.style.setProperty('--c', '#e8590c');
-  $('#migas').innerHTML = '';
-  $('#usuario').innerHTML = '';
-  $('#app').innerHTML = `
-    <div class="acceso">
-      <section class="acceso-portada">
-        <h1>Gestión de tu club de baloncesto</h1>
-        <p>Cada entrenador tiene su cuenta y solo ve sus propios equipos.</p>
-        <ul><li>👥 Plantilla, cuerpo técnico y lesiones</li><li>🏀 Partidos con marcador y estadísticas</li>
-            <li>🏋️ Entrenamientos, ejercicios y asistencia</li><li>🔒 Tus datos solo los ves tú</li></ul>
-      </section>
-      <section class="acceso-form">
-        <div class="pestanas">
-          <button class="${registro ? '' : 'activa'}" onclick="mostrarAcceso('entrar')">Iniciar sesión</button>
-          <button class="${registro ? 'activa' : ''}" onclick="mostrarAcceso('registro')">Crear cuenta</button>
-        </div>
-        <h2>${registro ? 'Crea tu cuenta' : 'Bienvenido de nuevo'}</h2>
-        <p class="tenue" style="margin:0">${registro ? 'Regístrate con tu correo y elige una contraseña.' : 'Entra con el correo y la contraseña con los que te registraste.'}</p>
-        <form id="frmAcceso">
-          <label>Correo electrónico<input type="email" name="correo" required autocomplete="email" placeholder="entrenador@correo.com"></label>
-          <label>Contraseña<input type="password" name="clave" required minlength="6" autocomplete="${registro ? 'new-password' : 'current-password'}" placeholder="${registro ? 'Mínimo 6 caracteres' : ''}"></label>
-          ${registro ? '<label>Repite la contraseña<input type="password" name="clave2" required minlength="6" autocomplete="new-password"></label>' : ''}
-          <div id="mensajeAcceso">${mensaje ? `<div class="mensaje ${mensaje.tipo}">${esc(mensaje.texto)}</div>` : ''}</div>
-          <button class="primario">${registro ? 'Crear cuenta' : 'Entrar'}</button>
-        </form>
-        <p class="cambiar-modo">${registro
-          ? `¿Ya tienes cuenta? <a onclick="mostrarAcceso('entrar')">Inicia sesión</a>`
-          : `¿Es tu primera vez? <a onclick="mostrarAcceso('registro')">Crea una cuenta</a>`}</p>
-      </section>
-    </div>`;
-  $('#frmAcceso').onsubmit = enviarAcceso;
-  $('#frmAcceso [name=correo]').focus();
-}
-
-function avisoAcceso(texto, tipo = 'error') {
-  $('#mensajeAcceso').innerHTML = `<div class="mensaje ${tipo}">${esc(texto)}</div>`;
-}
-
-// Mensajes de Supabase Auth traducidos al español
-function traducirErrorAcceso(error) {
-  const m = error.message || '';
-  if (/invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
-  if (/email not confirmed/i.test(m)) return 'Todavía no has confirmado tu correo. Busca el mensaje de confirmación en tu bandeja de entrada (o en spam).';
-  if (/already registered|already exists/i.test(m)) return 'Ya existe una cuenta con ese correo. Inicia sesión.';
-  if (/at least 6|password should be/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
-  if (/rate limit|too many/i.test(m)) return 'Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.';
-  if (/invalid.*email|email.*invalid/i.test(m)) return 'El correo no es válido.';
-  return 'No se ha podido completar: ' + m;
-}
-
-async function enviarAcceso(ev) {
-  ev.preventDefault();
-  const f = ev.target.elements;
-  const correo = f.correo.value.trim();
-  const clave = f.clave.value;
-  const boton = ev.target.querySelector('button.primario');
-  if (modoAcceso === 'registro' && clave !== f.clave2.value) return avisoAcceso('Las dos contraseñas no coinciden.');
-  boton.disabled = true;
-  try {
-    if (modoAcceso === 'entrar') {
-      const { error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
-      if (error) return avisoAcceso(traducirErrorAcceso(error));
-      // Si va bien, onAuthStateChange (más abajo) carga los datos de este entrenador
-    } else {
-      const { data, error } = await sb.auth.signUp({
-        email: correo, password: clave,
-        options: { emailRedirectTo: location.origin + location.pathname },   // a dónde vuelve el enlace del correo
-      });
-      if (error) return avisoAcceso(traducirErrorAcceso(error));
-      // Supabase devuelve un usuario sin "identities" si el correo ya estaba registrado
-      if (data.user && data.user.identities && data.user.identities.length === 0)
-        return avisoAcceso('Ya existe una cuenta con ese correo. Inicia sesión.');
-      // Si en Supabase hay que confirmar el correo, todavía no hay sesión
-      if (!data.session) mostrarAcceso('entrar', { tipo: 'ok',
-        texto: `Cuenta creada. Te hemos enviado un correo a ${correo}: pulsa el enlace para confirmarla y después inicia sesión aquí.` });
-    }
-  } finally {
-    boton.disabled = false;
-  }
-}
-
-async function cerrarSesion() {
-  await sb.auth.signOut();   // onAuthStateChange se encarga de volver a la pantalla de acceso
-}
-
-// Se llama cada vez que cambia la sesión: al abrir la página, al entrar y al salir
-function alCambiarSesion(session) {
-  const nuevo = session?.user || null;
-  if (nuevo && USUARIO && nuevo.id === USUARIO.id) { USUARIO = nuevo; return; }   // mismo usuario (p. ej. se renovó la sesión)
-  USUARIO = nuevo;
-  // Se vacían los datos del usuario anterior para que no se mezclen
-  TABLAS.forEach(t => delete DB[t]);
-  EQUIPO = null; vista = 'equipos'; idDetalle = null;
-  if (!USUARIO) return mostrarAcceso('entrar');
-  idClubElegido = leerClubGuardado();
-  if (idClubElegido) vista = 'resumen';
-  $('#app').innerHTML = '<p class="tenue">Cargando tus equipos…</p>';
-  recargar();
-}
-
 const VISTAS = {
   equipos: vistaEquipos, resumen: vistaResumen, plantilla: vistaPlantilla, cuerpo: vistaCuerpo, lesiones: vistaLesiones,
   partidos: vistaPartidos, estadisticas: vistaEstadisticas, entrenamientos: vistaEntrenamientos, ejercicios: vistaEjercicios,
@@ -1589,8 +1437,6 @@ function render() {
     (dentro ? ` › <a onclick="irA('resumen')">${esc(EQUIPO.nombre)}</a>` : '') +
     (seccion && vista !== 'equipos' ? ` › <b>${seccion}</b>` : '');
 
-  $('#usuario').innerHTML = `<span class="correo">👤 ${esc(USUARIO.email)}</span><button onclick="cerrarSesion()">Cerrar sesión</button>`;
-
   const html = VISTAS[vista](idDetalle);
   $('#app').innerHTML = dentro
     ? `<div class="layout"><aside class="lateral">${menuLateral()}</aside><div class="contenido">${html}</div></div>`
@@ -1601,9 +1447,7 @@ function render() {
 async function iniciar() {
   if (!window.supabase) return mostrarError(new Error('No se ha podido cargar la librería de Supabase (¿hay conexión a internet?).'));
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  // Supabase avisa al abrir la página (con la sesión guardada, si la hay), al
-  // entrar y al salir. setTimeout evita llamar a Supabase dentro del propio aviso.
-  sb.auth.onAuthStateChange((evento, session) => setTimeout(() => alCambiarSesion(session), 0));
+  await recargar();
 }
 
 iniciar();
