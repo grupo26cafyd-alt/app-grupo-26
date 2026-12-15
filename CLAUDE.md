@@ -21,9 +21,15 @@ Pestañas:
 - **Entrenamientos**: sesiones con sus ejercicios (duración, orden y
   repeticiones), duración total calculada y pase de asistencia (presente,
   justificada, retraso).
-- **Ejercicios**: catálogo reutilizable; cada ejercicio puede tener un vídeo de
-  YouTube, Vimeo o mp4.
-  Cada ejercicio tiene una pizarra: por defecto un dibujo automático según el
+- **Ejercicios**: catálogo reutilizable con dos pestañas, **con balón (en
+  pista)** y **físicos (recorridos)** (columna `ejercicio.tipo`: `pista` o
+  `fisico`, migración 010); cada ejercicio puede tener un vídeo de YouTube,
+  Vimeo o mp4.
+  Un ejercicio físico es un recorrido de varias estaciones guardado en
+  `ejercicio.recorrido` (jsonb): cada estación con series, trabajo (s),
+  repeticiones opcionales y descanso (s), más vueltas y descanso entre
+  vueltas. La duración total se calcula en JavaScript.
+  Cada ejercicio de pista tiene una pizarra: por defecto un dibujo automático según el
   tipo de ejercicio, que el entrenador puede editar (mover jugadores, añadir
   flechas de movimiento, pase, bote y tiro, conos...). Si la edita, se guarda en
   la columna `ejercicio.pizarra` (jsonb, migración 009); si no, queda `null`.
@@ -55,8 +61,8 @@ Pestañas:
   región `eu-west-3` (París). Migraciones aplicadas: `001_tablas`, `002_seguridad`,
   `003_equipo_insertar_sin_login`, `004_insertar_sin_login_resto`,
   `005_editar_borrar_sin_login`, `006_login_por_entrenador` (deshecha por la
-  `007_deshacer_login_por_entrenador`), `008_volver_login_por_entrenador` y
-  `009_pizarra_ejercicio`.
+  `007_deshacer_login_por_entrenador`), `008_volver_login_por_entrenador`,
+  `009_pizarra_ejercicio` y `010_ejercicios_fisicos`.
 - **Inicio de sesión (desde la 008)**: cada entrenador entra con correo y
   contraseña (Supabase Auth). `equipo`, `partido` y `ejercicio` tienen la
   columna `id_usuario` (dueño, por defecto `auth.uid()`); las demás tablas
@@ -109,7 +115,7 @@ Correspondencias N:M (3):
 **Atributos derivados**: NO se guardan en la base de datos, se calculan en el
 JavaScript de `index.html`. Por ejemplo: estado del jugador (según lesiones
 activas), duración total de un entrenamiento, resultado del partido
-(comparando puntos en `disputa`), duración total, puntos y porcentajes de tiro de un jugador,
+(comparando puntos en `disputa`), duración total de un recorrido físico, duración total, puntos y porcentajes de tiro de un jugador,
 balance de victorias y derrotas, totales y medias.
 
 ## Reglas para trabajar en este proyecto
