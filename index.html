@@ -235,6 +235,8 @@
   .miniatura .marca { position: absolute; right: 10px; bottom: 10px; line-height: 1; background: rgba(15,23,42,.8); color: #fff;
                       font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px; }
   .miniatura.grande { margin: 0 0 4px; border-radius: 14px; max-width: 560px; }
+  .entendido { margin-top: 12px; background: #f7f8fb; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+  .entendido ol { margin: 6px 0 0; padding-left: 20px; }
   .leyenda-pista { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--gris); margin-top: 10px; }
 
   /* Móvil: el menú lateral pasa arriba */
@@ -264,6 +266,7 @@
 <!-- Puntas de flecha que usan las miniaturas de los ejercicios -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <marker id="punta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1e293b"/></marker>
+  <marker id="punta-tiro" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8590c"/></marker>
 </defs></svg>
 <div id="toast"></div>
 
@@ -519,8 +522,10 @@ const ENTIDADES = {
       { col: 'intensidad', label: 'Intensidad', tipo: 'select', opciones: INTENSIDADES },
       { col: 'material', label: 'Material', tipo: 'text' },
       { col: 'video_url', label: 'Vídeo explicativo (enlace de YouTube, Vimeo o .mp4)', tipo: 'url' },
-      { col: 'descripcion', label: 'Descripción', tipo: 'textarea' },
+      { col: 'descripcion', label: 'Descripción (la app dibuja la pizarra a partir de ella)', tipo: 'textarea' },
     ],
+    // Pizarra que se actualiza mientras se escribe
+    vistaPrevia: datos => miniatura(datos, true) + explicacionPizarra(datos),
   },
   // Equipos propios y rivales: la misma tabla equipo, cambia el "tipo"
   club: {
@@ -596,10 +601,16 @@ function abrirFormulario(ent, id = null) {
   dlg.innerHTML = `<form id="frm">
       <h3>${fila ? 'Editar' : 'Nuevo'} ${cfg.singular}</h3>
       <div class="rejilla">${cfg.campos.map(c => campoHTML(c, valorInicial(c))).join('')}</div>
+      ${cfg.vistaPrevia ? '<div id="previa" style="margin-top:16px"></div>' : ''}
       <div class="acciones">
         <button type="button" onclick="cerrarDialogo()">Cancelar</button>
         <button class="primario">Guardar</button>
       </div></form>`;
+  if (cfg.vistaPrevia) {
+    const actualizar = () => $('#previa').innerHTML = cfg.vistaPrevia(leerFormulario($('#frm'), cfg.campos));
+    $('#frm').addEventListener('input', actualizar);
+    actualizar();
+  }
   $('#frm').onsubmit = async ev => {
     ev.preventDefault();
     const datos = leerFormulario(ev.target, cfg.campos);
@@ -1027,14 +1038,195 @@ function vistaEjercicios() {
 }
 
 // =====================================================================
-// MINIATURA EXPLICATIVA DE UN EJERCICIO
-// Se dibuja con SVG una media pista con jugadores y flechas. El tipo de dibujo
-// se elige buscando palabras clave en el nombre, objetivo y descripción.
+// PIZARRA DE UN EJERCICIO (miniatura explicativa)
+// Se dibuja con SVG una media pista. La app LEE LA DESCRIPCIÓN frase a frase
+// y busca:
+//   - lugares de la pista: medio campo, semicírculo, 45, esquina, codo...
+//   - acciones: salir/correr hacia un lugar, cambio de sentido, bote, pase, tiro
+//   - quién lo hace: jugador, compañero, otro jugador, fila
+//   - "lo mismo por el otro lado" (repite el dibujo en espejo)
+// Si la descripción no nombra ningún lugar ni movimiento, se usa un dibujo
+// genérico según el tipo de ejercicio (palabras clave del nombre y objetivo).
 // No se guarda nada en la base de datos: se calcula cada vez.
-//   O azul = atacante   X roja = defensor   → movimiento   - - → pase   ▲ cono
+//   O azul = atacante  X roja = defensor  → movimiento  - - → pase  ┄→ bote  naranja → tiro  ▲ cono
 // =====================================================================
 const quitarTildes = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const CANASTA = [120, 20];
+const espejo = p => [240 - p[0], p[1]];
 
+// Lugares de la pista (coordenadas del dibujo: ancho 240, alto 140, canasta arriba).
+// "lado: true" = existe a la izquierda y a la derecha (la x de la izquierda; la derecha es el espejo).
+// El orden importa: los más concretos primero ("semicírculo de la zona" antes que "zona").
+const LUGARES = [
+  { re: /semicircul\w*( de la zona)?|linea de tiro libre|tiro libre|linea de personal/g, nombre: 'semicírculo', p: [120, 73] },
+  { re: /medio ?campo|mitad (de |del )?campo|centro del campo|linea central|campo contrario/g, nombre: 'medio campo', p: [120, 127] },
+  { re: /poste bajo|bloque bajo/g, nombre: 'poste bajo', lado: true, p: [100, 30] },
+  { re: /poste alto/g, nombre: 'poste alto', p: [120, 52] },
+  { re: /\bcodo\b/g, nombre: 'codo', lado: true, p: [96, 55] },
+  { re: /esquina/g, nombre: 'esquina', lado: true, p: [16, 16] },
+  { re: /\b45\b|\bala\b|\balero\b/g, nombre: '45', lado: true, p: [42, 80] },
+  { re: /linea de fondo|\bfondo\b/g, nombre: 'línea de fondo', lado: true, p: [66, 8] },
+  { re: /\bbanda\b/g, nombre: 'banda', lado: true, p: [9, 72] },
+  { re: /triple frontal|frontal|cabecera|\btop\b|linea de (3|tres)|triple|perimetro/g, nombre: 'triple frontal', p: [120, 112] },
+  { re: /canasta|\baro\b|tablero/g, nombre: 'canasta', p: CANASTA },
+  { re: /\bzona\b|pintura|botella/g, nombre: 'zona', p: [120, 40] },
+];
+
+// Busca los lugares de una frase, en el orden en que aparecen.
+function buscarLugares(frase) {
+  let resto = frase;
+  const encontrados = [];
+  for (const l of LUGARES) {
+    resto = resto.replace(l.re, (m, ...args) => {
+      const i = args.find(a => typeof a === 'number');
+      encontrados.push({ i, fin: i + m.length, lugar: l });
+      return ' '.repeat(m.length);   // se tapa para que un lugar menos concreto no lo vuelva a encontrar
+    });
+  }
+  return encontrados.sort((a, b) => a.i - b.i);
+}
+
+// Lee la descripción y devuelve los jugadores y los pasos del dibujo (o null si no entiende nada)
+function interpretarDescripcion(e) {
+  const texto = quitarTildes(e.descripcion);
+  if (!texto.trim()) return null;
+  const hayCompanero = /companer|otro jugador|pareja/.test(texto);
+  const jugadores = [], pasos = [], explicacion = [], conos = [];
+  let sujeto = null, ultimoReceptor = null, ladoActual = 'izq', defensores = 0;
+
+  const nuevoJugador = p => {
+    // si dos jugadores salen del mismo punto central, se separan un poco
+    if (!jugadores.length && hayCompanero && Math.abs(p[0] - 120) < 5) p = [108, p[1]];
+    const j = { n: jugadores.length + 1, ini: p, pos: p, fila: false, pasos: 0 };
+    jugadores.push(j);
+    return j;
+  };
+  const companero = (de, enFila) => {
+    let c = jugadores.find(j => j !== de);
+    if (!c) {
+      const base = jugadores[0]?.ini || [120, 127];
+      const p = enFila ? (Math.abs(base[0] - 120) < 15 ? [240 - base[0], base[1]] : [base[0] + 18, base[1]])
+                       : (de && de.pos[0] < 120 ? [178, 108] : [62, 108]);
+      c = nuevoJugador(p);
+      if (enFila) { c.fila = true; if (jugadores[0]) jugadores[0].fila = true; }
+    }
+    return c;
+  };
+  const punto = (lugar, lado) => lugar.lado && lado === 'der' ? espejo(lugar.p) : lugar.p;
+  const nombreLugar = (lugar, lado) => lugar.nombre + (lugar.lado ? (lado === 'der' ? ' (derecha)' : ' (izquierda)') : '');
+
+  // Frases: se corta por puntos, comas, "y", "para", "luego", "después", "entonces"
+  const frases = texto.split(/[.;,]| y luego | luego | despues | entonces | para | y /).map(f => f.trim()).filter(Boolean);
+  const m = texto.match(/(\d)\s*(x|contra|vs)\s*(\d)/);
+  if (m) defensores = Number(m[3]);
+  else if (/defensor|defensa individual|con defensa/.test(texto)) defensores = 1;
+
+  for (const f of frases) {
+    // ¿Quién hace la acción?
+    if (/^(entonces |luego )?(ese|el|su|otro|un|el otro)? ?companer/.test(f) || /companer\w* (hace|sale|corre|va|repite|realiza|corta)/.test(f)) {
+      sujeto = companero(sujeto || jugadores[0], /fila/.test(f));
+    } else if (/(otro|segundo|siguiente) jugador/.test(f)) {
+      sujeto = nuevoJugador([sujeto && sujeto.ini[0] < 120 ? 178 : 62, 108]);
+    }
+
+    if (/^que /.test(f) && ultimoReceptor) sujeto = ultimoReceptor;   // "pasa a la esquina, que tira"
+
+    let lado = /izquierd/.test(f) ? 'izq' : /derech/.test(f) ? 'der' : /otro lado|lado contrario|lado opuesto/.test(f) ? (ladoActual === 'izq' ? 'der' : 'izq') : ladoActual;
+    const lugares = buscarLugares(f);
+
+    // "hace lo mismo por el otro lado": se copia en espejo lo que hizo el otro jugador
+    if ((/lo mismo|igual que|viceversa|al reves|repite/.test(f) || /otro lado/.test(f)) && !lugares.length && pasos.length) {
+      const quien = sujeto || jugadores[0];
+      // el jugador que se copia: el otro que ya se ha movido (o el mismo, si "repite por el otro lado")
+      const base = jugadores.find(j => j !== quien && pasos.some(p => p.quien === j.n && p.tipo !== 'pase')) || quien;
+      const cambia = n => n === base.n ? quien.n : n === quien.n ? base.n : n;   // se intercambian los papeles
+      const copia = pasos.filter(p => (p.quien === base.n && p.tipo !== 'pase') || p.receptor === base.n)
+        .map(p => ({ ...p, de: espejo(p.de), a: espejo(p.a), quien: cambia(p.quien), receptor: p.receptor && cambia(p.receptor) }));
+      pasos.push(...copia);
+      quien.pos = espejo(base.pos);
+      explicacion.push(`Jugador ${quien.n}: hace lo mismo por el otro lado (dibujo en espejo)`);
+      ladoActual = lado === 'izq' ? 'der' : 'izq';
+      continue;
+    }
+
+    if (!sujeto) {
+      const desde = lugares.find(l => /(desde|sale de|parte de|empieza en|comienza en|situado en|colocado en|esta en)\s+(\S+\s+){0,3}$/.test(f.slice(0, l.i)));
+      sujeto = nuevoJugador(desde ? punto(desde.lugar, lado) : [120, 118]);
+    }
+    if (/fila/.test(f) && !/companer/.test(f)) sujeto.fila = true;
+    const esBote = /\bbot(a|e|ando|ar)\b|dribl|conduc|penetr|zigzag|slalom/.test(f);
+
+    // Pases
+    if (/recib\w* (un |el )?(pase|balon)/.test(f)) {
+      // ¿quién pasa? un compañero, un puesto concreto ("del base") u otro jugador que ya esté dibujado
+      const puesto = f.match(/de(l| su| un)? ?(base|escolta|alero|ala-pivot|ala pivot|pivot|entrenador)/);
+      const SITIO = { base: [120, 112], escolta: espejo(sujeto.pos)[0] < 120 ? [42, 80] : [198, 80], alero: sujeto.pos[0] < 120 ? [198, 80] : [42, 80],
+                      'ala-pivot': [140, 52], 'ala pivot': [140, 52], pivot: sujeto.pos[0] < 120 ? [140, 30] : [100, 30], entrenador: [120, 112] };
+      const pasador = /companer/.test(f) ? companero(sujeto, /fila/.test(f))
+        : puesto ? (jugadores.find(j => j !== sujeto && j.pos.join() === SITIO[puesto[2]].join()) || nuevoJugador(SITIO[puesto[2]]))
+        : (jugadores.find(j => j !== sujeto) || companero(sujeto, false));
+      pasos.push({ tipo: 'pase', de: pasador.pos, a: sujeto.pos, quien: pasador.n, receptor: sujeto.n, desdeJugador: true });
+      explicacion.push(`Pase: jugador ${pasador.n}${puesto && !/companer/.test(f) ? ' (' + puesto[2] + ')' : ''} → jugador ${sujeto.n}`);
+      ultimoReceptor = sujeto;
+      continue;
+    }
+    if (/\bpas(a|e|ar|ando)\b/.test(f)) {
+      let receptor;
+      if (lugares.length) { receptor = jugadores.find(j => j !== sujeto && j.pos.join() === punto(lugares[0].lugar, lado).join()) || nuevoJugador(punto(lugares[0].lugar, lado)); }
+      else receptor = companero(sujeto, /fila/.test(f));
+      pasos.push({ tipo: 'pase', de: sujeto.pos, a: receptor.pos, quien: sujeto.n, receptor: receptor.n, desdeJugador: true });
+      explicacion.push(`Pase: jugador ${sujeto.n} → jugador ${receptor.n}`);
+      ultimoReceptor = receptor;
+      continue;
+    }
+
+    // Movimientos hacia los lugares nombrados (los que no van precedidos de "desde")
+    let origen = sujeto.pos;
+    lugares.forEach((l, k) => {
+      const antes = f.slice(0, l.i);
+      if (/(desde|sale de|parte de|empieza en|comienza en|situado en|colocado en|esta en)\s+(\S+\s+){0,3}$/.test(antes)) {
+        if (!sujeto.pasos) { sujeto.ini = sujeto.pos = origen = punto(l.lugar, lado); if (hayCompanero && jugadores.length === 1 && Math.abs(origen[0] - 120) < 5) sujeto.ini = sujeto.pos = origen = [108, origen[1]]; }
+        return;
+      }
+      if (/cono/.test(f)) { conos.push(punto(l.lugar, lado)); return; }
+      let destino = punto(l.lugar, lado);
+      const amago = /amag|finta|\bfinge/.test(f);
+      if (amago) destino = [Math.round(sujeto.pos[0] + (destino[0] - sujeto.pos[0]) * .35), Math.round(sujeto.pos[1] + (destino[1] - sujeto.pos[1]) * .35)];
+      const alternativa = k > 0 && / o (un |una |el |la )?$/.test(f.slice(lugares[k - 1].fin, l.i));
+      if (alternativa) {
+        pasos.push({ tipo: 'alt', de: origen, a: destino, quien: sujeto.n, desdeJugador: origen === sujeto.ini });
+        explicacion[explicacion.length - 1] += ` (o ${nombreLugar(l.lugar, lado)})`;
+        return;
+      }
+      if (destino.join() === sujeto.pos.join()) return;
+      pasos.push({ tipo: esBote ? 'bote' : 'mov', de: sujeto.pos, a: destino, quien: sujeto.n, desdeJugador: sujeto.pos === sujeto.ini });
+      explicacion.push(`Jugador ${sujeto.n}: ${amago ? 'amaga' : esBote ? 'bota' : 'va'} hacia ${nombreLugar(l.lugar, lado)}${/cambio de (sentido|direccion)|cambia de (sentido|direccion)/.test(f) ? ' (cambio de sentido)' : ''}`);
+      origen = sujeto.pos = destino;
+      sujeto.pasos++;
+      if (l.lugar.lado) ladoActual = lado;
+    });
+
+    // Tiro
+    if (/\btir(a|ar|e|an)\b|\btiro\b(?! libre)|lanz|bandeja|entra a canasta|finaliz|\bmate\b|encest/.test(f)) {
+      pasos.push({ tipo: 'tiro', de: sujeto.pos, a: CANASTA, quien: sujeto.n, desdeJugador: sujeto.pos === sujeto.ini });
+      explicacion.push(`Tiro del jugador ${sujeto.n}`);
+    }
+  }
+
+  // Solo se usa si ha entendido algún movimiento o pase
+  if (!pasos.some(p => ['mov', 'bote', 'pase'].includes(p.tipo))) return null;
+
+  // Si el nombre u objetivo habla de tiro y la descripción no lo dibuja: tira quien recibe el pase
+  if (!pasos.some(p => p.tipo === 'tiro') && /tiro|tirar|lanzam|bandeja|finaliz|anotar/.test(quitarTildes(e.nombre + ' ' + e.objetivo))) {
+    const receptores = pasos.filter(p => p.tipo === 'pase');
+    const finales = receptores.length ? receptores.map(p => p.a) : [jugadores[0].pos];
+    finales.forEach(a => pasos.push({ tipo: 'tiro', de: a, a: CANASTA }));
+    explicacion.push(`Tiro tras recibir (lo dice el ${/tiro|tirar|lanzam|bandeja|finaliz|anotar/.test(quitarTildes(e.nombre)) ? 'nombre' : 'objetivo'} del ejercicio)`);
+  }
+  return { jugadores, pasos, explicacion, conos, defensores };
+}
+
+// Tipos de dibujo genérico (cuando la descripción no nombra lugares de la pista)
 const PLANTILLAS = [
   { tipo: 'calentamiento', claves: ['calent', 'movilidad', 'activacion', 'estiram', 'cono'] },
   { tipo: 'bandejas',      claves: ['bandeja', 'finaliz', 'entrada', 'rueda'] },
@@ -1051,40 +1243,75 @@ function tipoEjercicio(e) {
   return PLANTILLAS.find(p => p.claves.some(c => texto.includes(c)))?.tipo || 'general';
 }
 
+// Piezas del dibujo
+const O = (x, y, n = '', tenue = false) => `<g opacity="${tenue ? .45 : 1}"><circle cx="${x}" cy="${y}" r="7" fill="#1c7ed6" stroke="#fff" stroke-width="1.5"/>` +
+  (n ? `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${n}</text>` : '') + '</g>';
+const X = (x, y) => `<g stroke="#e03131" stroke-width="3" stroke-linecap="round"><path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/></g>`;
+const mov = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#punta)"/>`;
+const pase = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#punta)"/>`;
+const bote = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="1.5 3" stroke-linecap="round" marker-end="url(#punta)"/>`;
+const tiro = d => `<path d="${d}" fill="none" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 3" marker-end="url(#punta-tiro)"/>`;
+const cono = (x, y) => `<path d="M${x} ${y - 6} L${x + 5} ${y + 4} L${x - 5} ${y + 4} z" fill="#f08c00" stroke="#fff" stroke-width="1"/>`;
+const balon = (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="#e8590c" stroke="#7c2d12" stroke-width="1"/>`;
+
+// Línea recortada para que no tape el círculo del jugador ni la punta de la flecha
+function trazo(de, a, recorteIni, recorteFin) {
+  const dx = a[0] - de[0], dy = a[1] - de[1], L = Math.hypot(dx, dy) || 1;
+  const p1 = [de[0] + dx * recorteIni / L, de[1] + dy * recorteIni / L], p2 = [a[0] - dx * recorteFin / L, a[1] - dy * recorteFin / L];
+  return `M${p1[0].toFixed(1)} ${p1[1].toFixed(1)} L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+}
+
+function dibujarInterpretacion(r) {
+  let s = '';
+  r.conos.forEach(([x, y]) => s += cono(x, y));
+  for (const p of r.pasos) {
+    if (Math.hypot(p.a[0] - p.de[0], p.a[1] - p.de[1]) < 12) continue;   // p. ej. tiro estando ya debajo del aro
+    const d = trazo(p.de, p.a, p.desdeJugador || p.tipo === 'pase' ? 9 : 1, p.tipo === 'tiro' ? 6 : 2);
+    if (p.tipo === 'mov') s += mov(d);
+    else if (p.tipo === 'bote') s += bote(d);
+    else if (p.tipo === 'pase') s += pase(d);
+    else if (p.tipo === 'tiro') s += tiro(d);
+    else if (p.tipo === 'alt') s += `<g opacity=".4">${mov(d)}</g>`;
+  }
+  // defensores entre los primeros atacantes y la canasta
+  r.jugadores.slice(0, r.defensores).forEach(j => {
+    const [x, y] = j.pos; s += X(Math.round(x + (CANASTA[0] - x) * .3), Math.round(y + (CANASTA[1] - y) * .3));
+  });
+  // jugadores en su sitio de salida (y la fila, si la hay, en tono suave por detrás)
+  r.jugadores.forEach(j => {
+    if (j.fila) { const fuera = j.ini[0] <= 120 ? -1 : 1; s += O(j.ini[0] + fuera * 15, j.ini[1], '', true) + O(j.ini[0] + fuera * 30, j.ini[1], '', true); }
+    s += O(j.ini[0], j.ini[1], j.n);
+  });
+  const conBalon = r.pasos.find(p => p.tipo === 'pase')?.quien || 1;
+  const jb = r.jugadores.find(j => j.n === conBalon) || r.jugadores[0];
+  s += balon(jb.ini[0] + 6, jb.ini[1] - 6);
+  return s;
+}
+
+const DIBUJOS = {
+  calentamiento: () => [[40, 120], [80, 95], [120, 120], [160, 95], [200, 120]].map(([x, y]) => cono(x, y)).join('') +
+    mov('M20 132 Q60 70 80 108 T120 108 T160 108 T215 100') + O(20, 132),
+  bandejas: () => O(30, 125, '') + O(30, 112) + O(210, 125) + O(210, 112) + balon(37, 106) +
+    pase('M38 108 Q120 90 202 108') + mov('M30 104 Q50 50 112 22') + mov('M210 104 Q190 60 128 24'),
+  tiro: () => [[30, 18, 1], [52, 70, 2], [120, 100, 3], [188, 70, 4], [210, 18, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
+    pase('M120 92 L120 26') + pase('M58 64 Q90 30 113 18') + balon(126, 100),
+  contraataque: () => O(60, 125, 1) + O(120, 130, 2) + O(180, 125, 3) + X(100, 50) + X(140, 50) + balon(127, 128) +
+    mov('M60 117 L75 45') + bote('M120 122 L120 70') + mov('M180 117 L165 45') + pase('M120 70 L80 48'),
+  defensa: () => X(40, 30) + O(52, 22) + mov('M40 38 L110 62 L50 90 L120 118 L60 134') +
+    cono(110, 62) + cono(50, 90) + cono(120, 118),
+  rebote: () => X(95, 50) + X(145, 50) + O(85, 70) + O(155, 70) + balon(120, 16) +
+    mov('M85 62 Q90 35 112 22') + mov('M155 62 Q150 35 128 22') + `<path d="M98 54 L88 64 M142 54 L152 64" stroke="#e03131" stroke-width="2"/>`,
+  pase: () => O(60, 110, 1) + O(180, 110, 2) + O(120, 50, 3) + balon(67, 104) +
+    pase('M68 106 L172 106') + pase('M176 102 L127 57') + pase('M113 57 L66 102'),
+  partido: () => [[120, 110, 1], [45, 80, 2], [195, 80, 3], [90, 45, 4], [150, 45, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
+    [[120, 95], [58, 68], [182, 68], [100, 32], [140, 32]].map(([x, y]) => X(x, y)).join('') + balon(127, 116) +
+    pase('M113 106 L52 84') + mov('M195 72 Q200 40 152 22'),
+  general: () => O(120, 115, 1) + balon(127, 110) + bote('M120 107 L120 40') + mov('M120 40 L120 26'),
+};
+
 function miniatura(e, grande = false) {
-  // Piezas del dibujo
-  const O = (x, y, n = '') => `<circle cx="${x}" cy="${y}" r="7" fill="#1c7ed6" stroke="#fff" stroke-width="1.5"/>` +
-    (n ? `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${n}</text>` : '');
-  const X = (x, y) => `<g stroke="#e03131" stroke-width="3" stroke-linecap="round"><path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/></g>`;
-  const mov = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#punta)"/>`;
-  const pase = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#punta)"/>`;
-  const bote = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="1.5 3" stroke-linecap="round" marker-end="url(#punta)"/>`;
-  const cono = (x, y) => `<path d="M${x} ${y - 6} L${x + 5} ${y + 4} L${x - 5} ${y + 4} z" fill="#f08c00" stroke="#fff" stroke-width="1"/>`;
-  const balon = (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="#e8590c" stroke="#7c2d12" stroke-width="1"/>`;
-
-  // Lo que cambia según el tipo de ejercicio
-  const DIBUJOS = {
-    calentamiento: () => [[40, 120], [80, 95], [120, 120], [160, 95], [200, 120]].map(([x, y]) => cono(x, y)).join('') +
-      mov('M20 132 Q60 70 80 108 T120 108 T160 108 T215 100') + O(20, 132),
-    bandejas: () => O(30, 125, '') + O(30, 112) + O(210, 125) + O(210, 112) + balon(37, 106) +
-      pase('M38 108 Q120 90 202 108') + mov('M30 104 Q50 50 112 22') + mov('M210 104 Q190 60 128 24'),
-    tiro: () => [[30, 18, 1], [52, 70, 2], [120, 100, 3], [188, 70, 4], [210, 18, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
-      pase('M120 92 L120 26') + pase('M58 64 Q90 30 113 18') + balon(126, 100),
-    contraataque: () => O(60, 125, 1) + O(120, 130, 2) + O(180, 125, 3) + X(100, 50) + X(140, 50) + balon(127, 128) +
-      mov('M60 117 L75 45') + bote('M120 122 L120 70') + mov('M180 117 L165 45') + pase('M120 70 L80 48'),
-    defensa: () => X(40, 30) + O(52, 22) + mov('M40 38 L110 62 L50 90 L120 118 L60 134') +
-      cono(110, 62) + cono(50, 90) + cono(120, 118),
-    rebote: () => X(95, 50) + X(145, 50) + O(85, 70) + O(155, 70) + balon(120, 16) +
-      mov('M85 62 Q90 35 112 22') + mov('M155 62 Q150 35 128 22') + `<path d="M98 54 L88 64 M142 54 L152 64" stroke="#e03131" stroke-width="2"/>`,
-    pase: () => O(60, 110, 1) + O(180, 110, 2) + O(120, 50, 3) + balon(67, 104) +
-      pase('M68 106 L172 106') + pase('M176 102 L127 57') + pase('M113 57 L66 102'),
-    partido: () => [[120, 110, 1], [45, 80, 2], [195, 80, 3], [90, 45, 4], [150, 45, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
-      [[120, 95], [58, 68], [182, 68], [100, 32], [140, 32]].map(([x, y]) => X(x, y)).join('') + balon(127, 116) +
-      pase('M113 106 L52 84') + mov('M195 72 Q200 40 152 22'),
-    general: () => O(120, 115, 1) + balon(127, 110) + bote('M120 107 L120 40') + mov('M120 40 L120 26'),
-  };
-
-  const tipo = tipoEjercicio(e);
+  const r = interpretarDescripcion(e);
+  const dibujo = r ? dibujarInterpretacion(r) : DIBUJOS[tipoEjercicio(e)]();
   const color = { Baja: '#2f9e44', Media: '#f08c00', Alta: '#e03131' }[e.intensidad] || '#94a3b8';
   // Media pista: suelo, zona, tiro libre, línea de 3, tablero y aro
   const pista = `
@@ -1098,14 +1325,23 @@ function miniatura(e, grande = false) {
     </g>
     <path d="M108 8 H132" stroke="#334155" stroke-width="3"/>
     <circle cx="120" cy="15" r="5" fill="none" stroke="#e8590c" stroke-width="2"/>`;
-  const svg = `<svg viewBox="0 0 240 140" role="img" aria-label="Esquema del ejercicio ${esc(e.nombre)}">
-    ${pista}${DIBUJOS[tipo]()}
+  const svg = `<svg viewBox="0 0 240 140" role="img" aria-label="Pizarra del ejercicio ${esc(e.nombre)}">
+    ${pista}${dibujo}
     <rect x="0" y="136" width="240" height="4" fill="${color}"/></svg>`;
   return `<div class="miniatura ${grande ? 'grande' : ''}">${svg}${e.video_url ? '<span class="marca">▶ Vídeo</span>' : ''}</div>`;
 }
 
+// Lo que la app ha entendido de la descripción (se enseña debajo de la pizarra)
+function explicacionPizarra(e) {
+  const r = interpretarDescripcion(e);
+  if (r) return `<div class="entendido"><b>🧠 Lo que ha entendido la app de la descripción:</b><ol>${r.explicacion.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>`;
+  return `<div class="entendido"><b>ℹ️ Dibujo genérico de tipo "${tipoEjercicio(e)}".</b> La descripción no nombra lugares de la pista ni movimientos que la app reconozca.
+    Prueba con frases como: <i>"un jugador sale desde medio campo hasta el semicírculo y cambia de sentido hacia el 45 para recibir un pase de su compañero y tira"</i>.
+    <br>Lugares que entiende: medio campo, semicírculo, zona, poste alto/bajo, codo, 45, esquina, línea de fondo, banda, triple frontal, canasta (con izquierda/derecha u "otro lado").</div>`;
+}
+
 const LEYENDA_PISTA = `<div class="leyenda-pista"><span><b style="color:#1c7ed6">●</b> Atacante</span><span><b style="color:#e03131">✕</b> Defensor</span>
-  <span>━➜ Movimiento</span><span>╌➜ Pase</span><span>┄➜ Bote</span><span><b style="color:#f08c00">▲</b> Cono</span></div>`;
+  <span>━➜ Movimiento</span><span>╌➜ Pase</span><span>┄➜ Bote</span><span><b style="color:#e8590c">╌➜ Tiro</b></span><span><b style="color:#f08c00">▲</b> Cono</span></div>`;
 
 // Convierte un enlace de YouTube/Vimeo en un reproductor incrustado
 function htmlVideo(url) {
@@ -1138,7 +1374,7 @@ function vistaEjercicio(id) {
       ${kpi('🔁', DB.incluye.filter(x => x.id_ejercicio === id).length, 'Sesiones en las que se usa')}
     </div>
     <div class="dos-col">
-      <div class="panel"><h3>🗺️ Esquema del ejercicio</h3>${miniatura(e, true)}${LEYENDA_PISTA}</div>
+      <div class="panel"><h3>🗺️ Pizarra del ejercicio</h3>${miniatura(e, true)}${LEYENDA_PISTA}${explicacionPizarra(e)}</div>
       <div class="panel"><h3>📝 Descripción</h3>${esc(e.descripcion || 'Sin descripción. Pulsa "Editar" para añadirla.')}</div>
     </div>
     <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>`;
