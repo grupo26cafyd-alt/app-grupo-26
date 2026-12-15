@@ -8,6 +8,8 @@ archivo, `index.html`, conectado a una base de datos Supabase.
 
 Pestañas:
 
+- **Acceso** (primera pantalla): iniciar sesión o crear una cuenta con
+  correo y contraseña. Cada entrenador solo ve sus propios equipos.
 - **Clubes**: elegir qué club propio se está viendo y crear clubes nuevos. El
   resto de pestañas muestran solo los datos del club elegido.
 - **Inicio**: resumen con jugadores disponibles y lesionados, balance de
@@ -48,8 +50,13 @@ Pestañas:
 - Organización: `grupo-26` (plan gratuito). Proyecto: `app-grupo-26`,
   región `eu-west-3` (París). Migraciones aplicadas: `001_tablas`, `002_seguridad`,
   `003_equipo_insertar_sin_login`, `004_insertar_sin_login_resto`,
-  `005_editar_borrar_sin_login`. Sin login (rol `anon`) se puede **leer,
-  añadir, editar y borrar** en las 11 tablas (solo para datos inventados).
+  `005_editar_borrar_sin_login`, `006_login_por_entrenador`.
+- **Inicio de sesión (desde la 006)**: cada entrenador entra con correo y
+  contraseña (Supabase Auth). `equipo`, `partido` y `ejercicio` tienen la
+  columna `id_usuario` (dueño, por defecto `auth.uid()`); las demás tablas
+  cuelgan de ellas. Cada tabla tiene una sola política, "solo lo mio", para
+  `authenticated`: cada uno solo lee, añade, edita y borra lo suyo. Sin
+  iniciar sesión (`anon`) no se puede hacer nada.
 - **Project URL**: `https://pvlwkgoyyxexmxrgmcjh.supabase.co`
 - **Publishable key** (pública, se puede poner en `index.html`):
   `sb_publishable_R0QqDANl3NMVP8VNG2vsmQ_ovmsec1n`

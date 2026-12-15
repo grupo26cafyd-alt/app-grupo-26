@@ -1,5 +1,5 @@
 -- =====================================================================
--- 006_login_por_entrenador.sql — PENDIENTE DE APROBACIÓN del grupo
+-- 006_login_por_entrenador.sql — APROBADA por el grupo y aplicada
 --
 -- Objetivo: cada entrenador inicia sesión con su correo y contraseña
 -- (Supabase Auth) y SOLO ve y cambia SUS datos.
