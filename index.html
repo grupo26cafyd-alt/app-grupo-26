@@ -262,7 +262,7 @@
                       font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px; }
   .miniatura.grande { margin: 0 0 4px; border-radius: 14px; max-width: 560px; }
   /* Editor de pizarra (dentro del formulario de ejercicio) */
-  dialog:has(.editor-pz) { width: min(940px, 96vw); }
+  dialog:has(.editor-pz), dialog:has(.editor-rec) { width: min(940px, 96vw); }
   .editor-pz { margin-top: 18px; border-top: 1px solid var(--borde); padding-top: 14px; }
   .editor-pz h4 { font-size: 16px; margin-bottom: 10px; }
   .editor-pz h4 small { font-weight: 500; font-size: 13px; }
@@ -273,6 +273,24 @@
   .pz-svg { width: 100%; max-width: 760px; margin: 0 auto; height: auto; display: block; border-radius: 14px; touch-action: none; cursor: crosshair; user-select: none; }
   .pz-el { cursor: pointer; }
   @media (max-width: 860px) { .pz-barra button span { display: none; } }
+  /* Ejercicios físicos: recorridos de varias estaciones */
+  .tipo-cat { max-width: 520px; margin: 4px 0 18px; }
+  .rec-mini { margin: -18px -18px 12px; border-radius: 18px 18px 0 0; padding: 14px 16px; min-height: 120px;
+              background: linear-gradient(135deg, #1e3a8a, #7c3aed); color: #fff; font-size: 13px; line-height: 1.5; position: relative; }
+  .rec-mini ol { margin: 0; padding-left: 18px; }
+  .rec-mini .mas { opacity: .8; }
+  .rec-mini .total { position: absolute; right: 10px; bottom: 10px; background: rgba(255,255,255,.2); font-weight: 700; padding: 3px 9px; border-radius: 20px; }
+  .editor-rec { margin-top: 18px; border-top: 1px solid var(--borde); padding-top: 14px; }
+  .editor-rec h4 { font-size: 16px; margin-bottom: 6px; }
+  .editor-rec h4 small { font-weight: 500; font-size: 13px; }
+  .editor-rec table input { width: 100%; min-width: 0; padding: 6px 8px; }
+  .editor-rec td.n { width: 84px; }
+  .editor-rec td.n input { min-width: 64px; }
+  .editor-rec [data-c=nombre] { min-width: 190px; }
+  .editor-rec td.orden { width: 30px; font-weight: 700; color: var(--gris); }
+  .editor-rec .vueltas { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+  .editor-rec .vueltas label { max-width: 220px; }
+  .rec-total { font-weight: 700; margin: 8px 0 0; }
   .leyenda-pista { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--gris); margin-top: 10px; }
 
   /* Móvil: el menú lateral pasa arriba */
@@ -574,7 +592,21 @@ const ENTIDADES = {
       { col: 'video_url', label: 'Vídeo explicativo (enlace de YouTube, Vimeo o .mp4)', tipo: 'url' },
       { col: 'descripcion', label: 'Descripción', tipo: 'textarea' },
     ],
+    fijos: { tipo: 'pista' },
     pizarra: true,   // el formulario incluye el editor de pizarra (columna "pizarra")
+  },
+  // Ejercicio físico: la misma tabla ejercicio con tipo = 'fisico' y un recorrido de estaciones
+  fisico: {
+    singular: 'recorrido físico', tabla: 'ejercicio', pk: 'id_ejercicio', fijos: { tipo: 'fisico' },
+    campos: [
+      { col: 'nombre', label: 'Nombre del recorrido', tipo: 'text', req: true },
+      { col: 'objetivo', label: 'Objetivo', tipo: 'text' },
+      { col: 'intensidad', label: 'Intensidad', tipo: 'select', opciones: INTENSIDADES },
+      { col: 'material', label: 'Material', tipo: 'text' },
+      { col: 'video_url', label: 'Vídeo explicativo (enlace de YouTube, Vimeo o .mp4)', tipo: 'url' },
+      { col: 'descripcion', label: 'Descripción', tipo: 'textarea' },
+    ],
+    recorrido: true,   // el formulario incluye la lista de estaciones (columna "recorrido")
   },
   // Equipos propios y rivales: la misma tabla equipo, cambia el "tipo"
   club: {
@@ -651,6 +683,7 @@ function abrirFormulario(ent, id = null) {
       <h3>${fila ? 'Editar' : 'Nuevo'} ${cfg.singular}</h3>
       <div class="rejilla">${cfg.campos.map(c => campoHTML(c, valorInicial(c))).join('')}</div>
       ${cfg.pizarra ? editorPizarraHTML(fila ? leerPizarra(fila) || pizarraAutomatica(fila) : null) : ''}
+      ${cfg.recorrido ? editorRecorridoHTML(leerRecorrido(fila)) : ''}
       <div class="acciones">
         <button type="button" onclick="cerrarDialogo()">Cancelar</button>
         <button class="primario">Guardar</button>
@@ -662,10 +695,15 @@ function abrirFormulario(ent, id = null) {
     if (cfg.fijos) Object.assign(datos, cfg.fijos);
     // Pizarra: vacía o igual que la automática = no se guarda (se seguirá dibujando sola)
     if (cfg.pizarra) datos.pizarra = !ED.el.length || JSON.stringify(ED.el) === JSON.stringify(pizarraAutomatica(datos).el) ? null : { v: 1, el: ED.el };
+    if (cfg.recorrido) {
+      datos.recorrido = recLeer();
+      if (!datos.recorrido.estaciones.length) return aviso('Añade al menos un ejercicio al recorrido.', true);
+    }
     const { error } = fila
       ? await sb.from(cfg.tabla).update(datos).eq(cfg.pk, id)
       : await sb.from(cfg.tabla).insert(datos);
     if (error && /pizarra/.test(error.message || '')) return aviso('Falta la columna "pizarra" en Supabase: hay que ejecutar la migración 009 (ver supabase/migraciones).', true);
+    if (error && /'(tipo|recorrido)'/.test(error.message || '')) return aviso('Faltan las columnas "tipo" y "recorrido" en Supabase: hay que ejecutar la migración 010 (ver supabase/migraciones).', true);
     if (error) return aviso(traducirError(error), true);
     cerrarDialogo();
     aviso('Guardado ✓');
@@ -673,6 +711,7 @@ function abrirFormulario(ent, id = null) {
   };
   dlg.showModal();
   if (cfg.pizarra) pzActivar();
+  if (cfg.recorrido) recActualizar();
 }
 
 async function borrar(ent, id) {
@@ -995,7 +1034,7 @@ function vistaEntrenamiento(id) {
       </table></div>
       <form class="linea-form" onsubmit="anadirEjercicio(event, ${id})">
         <label>Ejercicio<select name="id_ejercicio" required><option value=""></option>
-          ${disponibles.map(ej => `<option value="${ej.id_ejercicio}">${esc(ej.nombre)}</option>`).join('')}</select></label>
+          ${disponibles.map(ej => `<option value="${ej.id_ejercicio}">${esFisico(ej) ? '💪 ' : '🏀 '}${esc(ej.nombre)}</option>`).join('')}</select></label>
         <label>Duración (min)<input name="duracion" type="number" min="1" required style="width:90px"></label>
         <label>Orden<input name="orden" type="number" min="1" required value="${inc.length + 1}" style="width:70px"></label>
         <label>Repeticiones<input name="repeticiones" type="number" min="1" placeholder="1" style="width:90px"></label>
@@ -1066,24 +1105,128 @@ async function guardarAsistencia(idEnt) {
   await recargar();
 }
 
+// Ejercicios con balón (en pista) o físicos (recorridos). Los que no tienen tipo cuentan como de pista.
+const esFisico = e => e?.tipo === 'fisico';
+const entEjercicio = e => esFisico(e) ? 'fisico' : 'ejercicio';
+let tipoCatalogo = 'pista';   // pestaña elegida en el catálogo: 'pista' o 'fisico'
+function verCatalogo(t) { tipoCatalogo = t; if (vista === 'ejercicios') render(); }
+
 function vistaEjercicios() {
-  const lista = [...DB.ejercicio].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const fisicos = tipoCatalogo === 'fisico';
+  const lista = DB.ejercicio.filter(e => esFisico(e) === fisicos).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const nPista = DB.ejercicio.filter(e => !esFisico(e)).length, nFisicos = DB.ejercicio.length - nPista;
   const grupos = [...INTENSIDADES, null].map(i => ({ i, l: lista.filter(e => i ? e.intensidad === i : !INTENSIDADES.includes(e.intensidad)) })).filter(g => g.l.length);
   const tarjeta = e => {
     const usos = DB.incluye.filter(x => x.id_ejercicio === e.id_ejercicio).length;
+    const rec = fisicos ? leerRecorrido(e) : null;
     return `<article class="card clic" onclick="irA('ejercicio', ${e.id_ejercicio})">
-      ${miniatura(e)}
+      ${fisicos ? miniaturaRecorrido(e) : miniatura(e)}
       <h4>${esc(e.nombre)}</h4>
       <p class="tenue" style="margin:6px 0 0">${esc(e.objetivo || 'Sin objetivo')}</p>
-      <div class="chips">${e.material ? `<span class="chip">🧰 ${esc(e.material)}</span>` : ''}
-<span class="chip">🔁 ${usos} ${usos === 1 ? 'sesión' : 'sesiones'}</span></div>
-      <div class="card-acciones">${botonesEditar('ejercicio', e.id_ejercicio)}</div></article>`;
+      <div class="chips">${rec ? `<span class="chip">💪 ${rec.estaciones.length} ejercicios</span>${rec.vueltas > 1 ? `<span class="chip">🔄 ${rec.vueltas} vueltas</span>` : ''}` : ''}
+${e.material ? `<span class="chip">🧰 ${esc(e.material)}</span>` : ''}<span class="chip">🔁 ${usos} ${usos === 1 ? 'sesión' : 'sesiones'}</span></div>
+      <div class="card-acciones">${botonesEditar(entEjercicio(e), e.id_ejercicio)}</div></article>`;
   };
+  const boton = fisicos
+    ? `<button class="primario" onclick="abrirFormulario('fisico')">+ Añadir recorrido físico</button>`
+    : `<button class="primario" onclick="abrirFormulario('ejercicio')">+ Añadir ejercicio en pista</button>`;
   return (EQUIPO ? '' : `<button onclick="irA('equipos')" style="margin-bottom:14px">← Mis equipos</button>`) +
-    cabecera('📚 Catálogo de ejercicios', lista.length, `<button class="primario" onclick="abrirFormulario('ejercicio')">+ Añadir ejercicio</button>`) +
+    cabecera('📚 Catálogo de ejercicios', DB.ejercicio.length, boton) +
     '<p class="tenue" style="margin-top:-8px">Compartido por todos los equipos. Se añaden a una sesión desde la ficha de cada entrenamiento.</p>' +
+    `<div class="pestanas tipo-cat">
+      <button class="${fisicos ? '' : 'activa'}" onclick="verCatalogo('pista')">🏀 Con balón (en pista) · ${nPista}</button>
+      <button class="${fisicos ? 'activa' : ''}" onclick="verCatalogo('fisico')">💪 Físicos (recorridos) · ${nFisicos}</button></div>` +
     (grupos.length ? grupos.map(g => bloque(g.i ? `${{ Baja: '🟢', Media: '🟠', Alta: '🔴' }[g.i]} Intensidad ${g.i.toLowerCase()}` : 'Sin intensidad', g.l.length,
-      `<div class="rejilla-cards">${g.l.map(tarjeta).join('')}</div>`)).join('') : vacio('📚', 'El catálogo está vacío.'));
+      `<div class="rejilla-cards">${g.l.map(tarjeta).join('')}</div>`)).join('')
+      : vacio(fisicos ? '💪' : '🏀', fisicos ? 'Todavía no hay recorridos físicos. Pulsa "+ Añadir recorrido físico".' : 'No hay ejercicios en pista.'));
+}
+
+// =====================================================================
+// RECORRIDOS FÍSICOS
+// Se guardan en la columna "recorrido" (jsonb) de la tabla ejercicio, así:
+//   { "vueltas": 2, "descanso_vuelta": 90,
+//     "estaciones": [ {"nombre":"Sentadillas","series":3,"trabajo":40,"reps":null,"descanso":20}, ... ] }
+//   trabajo y descanso en segundos; reps (repeticiones) es opcional.
+// La duración NO se guarda: se calcula aquí (es un atributo derivado).
+// =====================================================================
+function leerRecorrido(e) {
+  let r = e?.recorrido;
+  if (typeof r === 'string') { try { r = JSON.parse(r); } catch (err) { return null; } }
+  if (!r || !Array.isArray(r.estaciones)) return null;
+  const ent = (v, min, max) => Math.max(min, Math.min(max, Math.round(Number(v) || 0)));
+  return {
+    vueltas: ent(r.vueltas || 1, 1, 50), descanso_vuelta: ent(r.descanso_vuelta, 0, 3600),
+    estaciones: r.estaciones.filter(x => x && String(x.nombre || '').trim()).map(x => ({
+      nombre: String(x.nombre).trim().slice(0, 80), series: ent(x.series || 1, 1, 50),
+      trabajo: ent(x.trabajo, 0, 3600), reps: x.reps ? ent(x.reps, 1, 999) : null, descanso: ent(x.descanso, 0, 3600) })),
+  };
+}
+// Tiempo de una estación = series × (trabajo + descanso)
+const tiempoEstacion = x => x.series * (x.trabajo + x.descanso);
+// Tiempo total = vueltas × (suma de las estaciones) + descansos entre vueltas
+const duracionRecorrido = r => r ? r.vueltas * r.estaciones.reduce((t, x) => t + tiempoEstacion(x), 0) + (r.vueltas - 1) * r.descanso_vuelta : 0;
+function fmtSeg(s) {
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60), r = s % 60;
+  return r ? `${m} min ${r} s` : `${m} min`;
+}
+// Cómo se lee una estación: "3 × 40 s (12 rep.) · desc. 20 s"
+const pautaEstacion = x => `${x.series} × ${fmtSeg(x.trabajo)}${x.reps ? ` (${x.reps} rep.)` : ''}${x.descanso ? ` · desc. ${fmtSeg(x.descanso)}` : ''}`;
+
+function miniaturaRecorrido(e) {
+  const r = leerRecorrido(e), est = r ? r.estaciones : [];
+  return `<div class="rec-mini"><ol>${est.slice(0, 5).map(x => `<li><b>${esc(x.nombre)}</b> · ${x.series}×${fmtSeg(x.trabajo)}</li>`).join('')}</ol>
+    ${est.length > 5 ? `<span class="mas">y ${est.length - 5} más…</span>` : ''}${est.length ? '' : 'Sin ejercicios todavía'}
+    <span class="total">⏱ ${fmtSeg(duracionRecorrido(r))}</span></div>`;
+}
+
+// ------------- Editor de estaciones (dentro del formulario) -------------
+const recFila = (x = {}) => `<tr>
+  <td class="orden"></td>
+  <td><input data-c="nombre" value="${esc(x.nombre || '')}" placeholder="Ej.: Sentadillas" oninput="recActualizar()"></td>
+  <td class="n"><input data-c="series" type="number" min="1" max="50" value="${x.series ?? 3}" oninput="recActualizar()"></td>
+  <td class="n"><input data-c="trabajo" type="number" min="0" max="3600" value="${x.trabajo ?? 30}" oninput="recActualizar()"></td>
+  <td class="n"><input data-c="reps" type="number" min="1" max="999" value="${x.reps ?? ''}" placeholder="—" oninput="recActualizar()"></td>
+  <td class="n"><input data-c="descanso" type="number" min="0" max="3600" value="${x.descanso ?? 30}" oninput="recActualizar()"></td>
+  <td class="botones" style="white-space:nowrap"><button type="button" class="mini" title="Subir" onclick="recMover(this, -1)">↑</button>
+    <button type="button" class="mini" title="Bajar" onclick="recMover(this, 1)">↓</button>
+    <button type="button" class="mini peligro" title="Quitar" onclick="this.closest('tr').remove(); recActualizar()">✕</button></td></tr>`;
+
+function editorRecorridoHTML(r) {
+  const est = r?.estaciones?.length ? r.estaciones : [{}];
+  return `<div class="editor-rec">
+    <h4>💪 Ejercicios del recorrido <small class="tenue">— en orden; tiempos en segundos</small></h4>
+    <div class="tabla-wrap"><table><thead><tr><th>#</th><th>Ejercicio</th><th>Series</th><th>Trabajo (s)</th><th>Rep.</th><th>Descanso (s)</th><th></th></tr></thead>
+      <tbody id="recFilas">${est.map(recFila).join('')}</tbody></table></div>
+    <button type="button" onclick="recAnadir()">+ Añadir ejercicio</button>
+    <div class="vueltas">
+      <label>Vueltas al recorrido<input id="recVueltas" type="number" min="1" max="50" value="${r?.vueltas ?? 1}" oninput="recActualizar()"></label>
+      <label>Descanso entre vueltas (s)<input id="recDescVuelta" type="number" min="0" max="3600" value="${r?.descanso_vuelta ?? 60}" oninput="recActualizar()"></label>
+    </div>
+    <p class="rec-total" id="recTotal"></p>
+  </div>`;
+}
+function recAnadir() { $('#recFilas').insertAdjacentHTML('beforeend', recFila()); recActualizar(); $('#recFilas tr:last-child input').focus(); }
+function recMover(boton, d) {
+  const tr = boton.closest('tr'), otra = d < 0 ? tr.previousElementSibling : tr.nextElementSibling;
+  if (otra) d < 0 ? otra.before(tr) : otra.after(tr);
+  recActualizar();
+}
+// Lee las filas del formulario y las convierte en el recorrido que se guarda
+function recLeer() {
+  return leerRecorrido({ recorrido: {
+    vueltas: $('#recVueltas').value, descanso_vuelta: $('#recDescVuelta').value,
+    estaciones: [...document.querySelectorAll('#recFilas tr')].map(tr => {
+      const v = c => tr.querySelector(`[data-c=${c}]`).value;
+      return { nombre: v('nombre'), series: v('series'), trabajo: v('trabajo'), reps: v('reps'), descanso: v('descanso') };
+    }) } });
+}
+// Numera las filas y calcula la duración total mientras se escribe
+function recActualizar() {
+  document.querySelectorAll('#recFilas tr').forEach((tr, i) => tr.querySelector('.orden').textContent = i + 1);
+  const r = recLeer();
+  $('#recTotal').textContent = `⏱ Duración total: ${fmtSeg(duracionRecorrido(r))}` +
+    (r.vueltas > 1 ? ` (${r.vueltas} vueltas de ${fmtSeg(duracionRecorrido({ ...r, vueltas: 1 }))})` : '');
 }
 
 // =====================================================================
@@ -1372,9 +1515,10 @@ function htmlVideo(url) {
 function vistaEjercicio(id) {
   const e = DB.ejercicio.find(x => x.id_ejercicio === id);
   if (!e) return '<p>Ejercicio no encontrado.</p>';
+  if (esFisico(e)) return vistaRecorrido(e);
   return `
     <div class="cabecera">
-      <h2><button onclick="irA('ejercicios')">←</button> ${esc(e.nombre)}</h2>
+      <h2><button onclick="verCatalogo('pista'); irA('ejercicios')">←</button> ${esc(e.nombre)}</h2>
       <button onclick="abrirFormulario('ejercicio', ${id})">✏️ Editar</button>
     </div>
     <div class="kpis">
@@ -1389,6 +1533,36 @@ function vistaEjercicio(id) {
       <div class="panel"><h3>📝 Descripción</h3>${esc(e.descripcion || 'Sin descripción. Pulsa "Editar" para añadirla.')}</div>
     </div>
     <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>`;
+}
+
+// Ficha de un ejercicio físico: la tabla de su recorrido con los tiempos calculados
+function vistaRecorrido(e) {
+  const id = e.id_ejercicio, r = leerRecorrido(e) || { vueltas: 1, descanso_vuelta: 0, estaciones: [] };
+  const total = duracionRecorrido(r), trabajo = r.vueltas * r.estaciones.reduce((t, x) => t + x.series * x.trabajo, 0);
+  return `
+    <div class="cabecera">
+      <h2><button onclick="verCatalogo('fisico'); irA('ejercicios')">←</button> 💪 ${esc(e.nombre)}</h2>
+      <button onclick="abrirFormulario('fisico', ${id})">✏️ Editar</button>
+    </div>
+    <div class="kpis">
+      ${kpi('⏱', fmtSeg(total), 'Duración total')}
+      ${kpi('🔥', fmtSeg(trabajo), 'Tiempo de trabajo')}
+      ${kpi('💪', r.estaciones.length, 'Ejercicios')}
+      ${kpi('🔄', r.vueltas, r.vueltas === 1 ? 'Vuelta' : 'Vueltas')}
+      ${kpi('⚡', esc(e.intensidad || '—'), 'Intensidad')}
+    </div>
+    ${bloque('📋 Recorrido', r.estaciones.length, `<div class="tabla-wrap"><table>
+      <thead><tr><th>#</th><th>Ejercicio</th><th>Series</th><th>Trabajo</th><th>Repeticiones</th><th>Descanso</th><th>Tiempo</th></tr></thead>
+      <tbody>${r.estaciones.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.nombre)}</b></td><td>${x.series}</td><td>${fmtSeg(x.trabajo)}</td>
+        <td>${x.reps ?? '—'}</td><td>${fmtSeg(x.descanso)}</td><td>${fmtSeg(tiempoEstacion(x))}</td></tr>`).join('') ||
+        '<tr><td colspan="7" class="tenue">Sin ejercicios todavía</td></tr>'}</tbody></table></div>
+      <p class="leyenda">${r.vueltas > 1 ? `Se hacen <b>${r.vueltas} vueltas</b> al recorrido con <b>${fmtSeg(r.descanso_vuelta)}</b> de descanso entre vueltas. ` : ''}
+        Tiempo de cada ejercicio = series × (trabajo + descanso).</p>`)}
+    <div class="dos-col">
+      <div class="panel"><h3>📝 Descripción</h3>${esc(e.descripcion || 'Sin descripción. Pulsa "Editar" para añadirla.')}
+        <p class="tenue" style="margin-top:10px">🎯 ${esc(e.objetivo || 'Sin objetivo')} · 🧰 ${esc(e.material || 'Sin material')} · 🔁 Usado en ${DB.incluye.filter(x => x.id_ejercicio === id).length} sesiones</p></div>
+      <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>
+    </div>`;
 }
 
 // =====================================================================
