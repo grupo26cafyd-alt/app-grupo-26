@@ -117,6 +117,7 @@
   .card.clic:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(16,24,40,.12); }
   .card-acciones { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  input[readonly] { background: #f1f3f7; color: #4b5563; cursor: not-allowed; }
   .chip { background: #f1f3f7; color: #4b5563; border-radius: 20px; padding: 3px 10px; font-size: 13px; text-decoration: none; }
 
   /* Escudo del equipo y avatar con iniciales */
@@ -1033,11 +1034,12 @@ function vistaEntrenamiento(id) {
         <tfoot><tr><td colspan="3">Duración total (calculada)</td><td class="calc">${duracionTotal(id)} min</td><td colspan="2"></td></tr></tfoot>
       </table></div>
       <form class="linea-form" onsubmit="anadirEjercicio(event, ${id})">
-        <label>Ejercicio<select name="id_ejercicio" required><option value=""></option>
+        <label>Ejercicio<select name="id_ejercicio" required onchange="duracionAutomatica(this.form)"><option value=""></option>
           ${disponibles.map(ej => `<option value="${ej.id_ejercicio}">${esFisico(ej) ? '💪 ' : '🏀 '}${esc(ej.nombre)}</option>`).join('')}</select></label>
         <label>Duración (min)<input name="duracion" type="number" min="1" required style="width:90px"></label>
+        <span class="leyenda" id="durAviso" style="align-self:center"></span>
         <label>Orden<input name="orden" type="number" min="1" required value="${inc.length + 1}" style="width:70px"></label>
-        <label>Repeticiones<input name="repeticiones" type="number" min="1" placeholder="1" style="width:90px"></label>
+        <label>Repeticiones<input name="repeticiones" type="number" min="1" placeholder="1" style="width:90px" oninput="duracionAutomatica(this.form)"></label>
         <button class="primario">Añadir</button>
       </form>
     </div>
@@ -1063,6 +1065,21 @@ function vistaEntrenamiento(id) {
     </div>`;
 }
 
+// Minutos que dura un ejercicio físico en la sesión: su recorrido × repeticiones,
+// redondeado hacia arriba (la columna duracion de incluye va en minutos enteros)
+const minutosRecorrido = (ej, reps = 1) => Math.max(1, Math.ceil(duracionRecorrido(leerRecorrido(ej)) * reps / 60));
+
+// Al elegir un ejercicio físico, la duración se pone sola y no se puede cambiar
+function duracionAutomatica(form) {
+  const f = form.elements, ej = DB.ejercicio.find(x => x.id_ejercicio === Number(f.id_ejercicio.value));
+  const fisico = esFisico(ej) && leerRecorrido(ej);
+  const reps = Number(f.repeticiones.value) || 1;
+  if (fisico) f.duracion.value = minutosRecorrido(ej, reps);
+  else if (f.duracion.readOnly) f.duracion.value = '';   // se vuelve a un ejercicio de pista: se escribe a mano
+  f.duracion.readOnly = !!fisico;
+  $('#durAviso').textContent = fisico ? `⏱ Calculada del recorrido (${fmtSeg(duracionRecorrido(leerRecorrido(ej)))}${reps > 1 ? ` × ${reps}` : ''})` : '';
+}
+
 async function anadirEjercicio(ev, idEnt) {
   ev.preventDefault();
   const f = ev.target.elements;
@@ -1074,6 +1091,9 @@ async function anadirEjercicio(ev, idEnt) {
     // repeticiones es obligatoria en la tabla: si se deja vacía, se pone 1
     repeticiones: f.repeticiones.value ? Number(f.repeticiones.value) : 1,
   };
+  // Si es un ejercicio físico, la duración siempre sale de su recorrido
+  const ej = DB.ejercicio.find(x => x.id_ejercicio === fila.id_ejercicio);
+  if (esFisico(ej) && leerRecorrido(ej)) fila.duracion = minutosRecorrido(ej, fila.repeticiones);
   const { error } = await sb.from('incluye').insert(fila);
   if (error) return aviso(traducirError(error), true);
   aviso('Ejercicio añadido ✓');
