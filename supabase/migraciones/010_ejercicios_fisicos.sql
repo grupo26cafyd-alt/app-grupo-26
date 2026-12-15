@@ -1,5 +1,5 @@
 -- =====================================================================
--- 010_ejercicios_fisicos.sql — PENDIENTE DE APROBACIÓN del grupo
+-- 010_ejercicios_fisicos.sql — APROBADA por el grupo y aplicada el 15-12-2026
 --
 -- Para separar en la app los ejercicios con balón (en pista) de los
 -- ejercicios físicos (recorridos de varias estaciones).
