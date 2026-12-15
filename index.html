@@ -650,7 +650,7 @@ function abrirFormulario(ent, id = null) {
   dlg.innerHTML = `<form id="frm">
       <h3>${fila ? 'Editar' : 'Nuevo'} ${cfg.singular}</h3>
       <div class="rejilla">${cfg.campos.map(c => campoHTML(c, valorInicial(c))).join('')}</div>
-      ${cfg.pizarra ? editorPizarraHTML(leerPizarra(fila)) : ''}
+      ${cfg.pizarra ? editorPizarraHTML(fila ? leerPizarra(fila) || pizarraAutomatica(fila) : null) : ''}
       <div class="acciones">
         <button type="button" onclick="cerrarDialogo()">Cancelar</button>
         <button class="primario">Guardar</button>
@@ -660,7 +660,8 @@ function abrirFormulario(ent, id = null) {
     const datos = leerFormulario(ev.target, cfg.campos);
     if (cfg.delEquipo && !fila) datos.id_equipo = EQUIPO.id_equipo;
     if (cfg.fijos) Object.assign(datos, cfg.fijos);
-    if (cfg.pizarra) datos.pizarra = ED.el.length ? { v: 1, el: ED.el } : null;   // vacía = dibujo automático
+    // Pizarra: vacía o igual que la automática = no se guarda (se seguirá dibujando sola)
+    if (cfg.pizarra) datos.pizarra = !ED.el.length || JSON.stringify(ED.el) === JSON.stringify(pizarraAutomatica(datos).el) ? null : { v: 1, el: ED.el };
     const { error } = fila
       ? await sb.from(cfg.tabla).update(datos).eq(cfg.pk, id)
       : await sb.from(cfg.tabla).insert(datos);
@@ -1141,33 +1142,35 @@ const colorIntensidad = i => ({ Baja: '#2f9e44', Media: '#f08c00', Alta: '#e0313
 const svgPista = (contenido, color, atributos = '') => `<svg viewBox="0 0 240 140" ${atributos}>${PISTA}${contenido}` +
   (color ? `<rect x="0" y="136" width="240" height="4" fill="${color}"/>` : '') + '</svg>';
 
+// Dibujos automáticos (cambian según el tipo de ejercicio). Están hechos con las mismas
+// piezas que la pizarra a mano, así el entrenador puede abrirlos en el editor y cambiarlos.
+const DIBUJOS = (() => {
+const o = (x, y) => ({ t: 'O', x, y }), d = (x, y) => ({ t: 'X', x, y }), b = (x, y) => ({ t: 'B', x, y }), c = (x, y) => ({ t: 'C', x, y });
+const fl = (t, ...p) => p.slice(0, -1).map((q, k) => ({ t, x1: q[0], y1: q[1], x2: p[k + 1][0], y2: p[k + 1][1] }));
+return {
+  calentamiento: [c(40, 120), c(80, 95), c(120, 120), c(160, 95), c(200, 120), o(20, 132),
+    ...fl('mov', [20, 132], [60, 104], [100, 126], [140, 104], [180, 126], [215, 104])],
+  bandejas: [o(30, 125), o(30, 110), o(210, 125), o(210, 110), b(38, 104),
+    ...fl('pase', [30, 110], [210, 110]), ...fl('mov', [30, 110], [112, 26]), ...fl('mov', [210, 110], [128, 26])],
+  tiro: [o(30, 22), o(52, 70), o(120, 100), o(188, 70), o(210, 22), b(128, 96),
+    ...fl('tiro', [120, 100], [120, 22]), ...fl('tiro', [52, 70], [113, 19])],
+  contraataque: [o(60, 125), o(120, 128), o(180, 125), d(100, 50), d(140, 50), b(128, 124),
+    ...fl('mov', [60, 125], [75, 45]), ...fl('bote', [120, 128], [120, 72]), ...fl('mov', [180, 125], [165, 45]), ...fl('pase', [120, 72], [75, 45])],
+  defensa: [d(40, 30), o(54, 20), c(110, 62), c(50, 90), c(120, 118), ...fl('mov', [40, 30], [110, 62], [50, 90], [120, 118], [60, 132])],
+  rebote: [d(95, 50), d(145, 50), o(85, 72), o(155, 72), b(120, 26), ...fl('mov', [85, 72], [112, 26]), ...fl('mov', [155, 72], [128, 26])],
+  pase: [o(60, 110), o(180, 110), o(120, 50), b(68, 104), ...fl('pase', [60, 110], [180, 110], [120, 50], [60, 110])],
+  partido: [o(120, 110), o(45, 80), o(195, 80), o(90, 45), o(150, 45), d(120, 95), d(58, 68), d(182, 68), d(100, 32), d(140, 32), b(128, 116),
+    ...fl('pase', [120, 110], [45, 80]), ...fl('mov', [195, 80], [152, 24])],
+  general: [o(120, 115), b(128, 110), ...fl('bote', [120, 115], [120, 48]), ...fl('tiro', [120, 48], [120, 22])],
+};
+})();
+// Pizarra automática de un ejercicio (copia, para poder modificarla sin estropear el modelo)
+const pizarraAutomatica = e => ({ v: 1, el: DIBUJOS[tipoEjercicio(e || {})].map(x => ({ ...x })) });
+
 function miniatura(e, grande = false) {
-  const { O, X, mov, pase, bote, cono, balon } = PZ;
-  // Dibujos automáticos: cambian según el tipo de ejercicio
-  const DIBUJOS = {
-    calentamiento: () => [[40, 120], [80, 95], [120, 120], [160, 95], [200, 120]].map(([x, y]) => cono(x, y)).join('') +
-      mov('M20 132 Q60 70 80 108 T120 108 T160 108 T215 100') + O(20, 132),
-    bandejas: () => O(30, 125, '') + O(30, 112) + O(210, 125) + O(210, 112) + balon(37, 106) +
-      pase('M38 108 Q120 90 202 108') + mov('M30 104 Q50 50 112 22') + mov('M210 104 Q190 60 128 24'),
-    tiro: () => [[30, 18, 1], [52, 70, 2], [120, 100, 3], [188, 70, 4], [210, 18, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
-      pase('M120 92 L120 26') + pase('M58 64 Q90 30 113 18') + balon(126, 100),
-    contraataque: () => O(60, 125, 1) + O(120, 130, 2) + O(180, 125, 3) + X(100, 50) + X(140, 50) + balon(127, 128) +
-      mov('M60 117 L75 45') + bote('M120 122 L120 70') + mov('M180 117 L165 45') + pase('M120 70 L80 48'),
-    defensa: () => X(40, 30) + O(52, 22) + mov('M40 38 L110 62 L50 90 L120 118 L60 134') +
-      cono(110, 62) + cono(50, 90) + cono(120, 118),
-    rebote: () => X(95, 50) + X(145, 50) + O(85, 70) + O(155, 70) + balon(120, 16) +
-      mov('M85 62 Q90 35 112 22') + mov('M155 62 Q150 35 128 22') + `<path d="M98 54 L88 64 M142 54 L152 64" stroke="#e03131" stroke-width="2"/>`,
-    pase: () => O(60, 110, 1) + O(180, 110, 2) + O(120, 50, 3) + balon(67, 104) +
-      pase('M68 106 L172 106') + pase('M176 102 L127 57') + pase('M113 57 L66 102'),
-    partido: () => [[120, 110, 1], [45, 80, 2], [195, 80, 3], [90, 45, 4], [150, 45, 5]].map(([x, y, n]) => O(x, y, n)).join('') +
-      [[120, 95], [58, 68], [182, 68], [100, 32], [140, 32]].map(([x, y]) => X(x, y)).join('') + balon(127, 116) +
-      pase('M113 106 L52 84') + mov('M195 72 Q200 40 152 22'),
-    general: () => O(120, 115, 1) + balon(127, 110) + bote('M120 107 L120 40') + mov('M120 40 L120 26'),
-  };
-  // Si el entrenador ha dibujado su propia pizarra, se usa esa
-  const propia = leerPizarra(e);
-  const dibujo = propia ? dibujarElementos(propia.el) : DIBUJOS[tipoEjercicio(e)]();
-  const svg = svgPista(dibujo, colorIntensidad(e.intensidad), `role="img" aria-label="Pizarra del ejercicio ${esc(e.nombre)}"`);
+  // Si el entrenador ha dibujado su propia pizarra se usa esa; si no, la automática
+  const pizarra = leerPizarra(e) || pizarraAutomatica(e);
+  const svg = svgPista(dibujarElementos(pizarra.el), colorIntensidad(e.intensidad), `role="img" aria-label="Pizarra del ejercicio ${esc(e.nombre)}"`);
   return `<div class="miniatura ${grande ? 'grande' : ''}">${svg}${e.video_url ? '<span class="marca">▶ Vídeo</span>' : ''}</div>`;
 }
 
@@ -1213,9 +1216,14 @@ function dibujarElementos(el, editable = false) {
   el.forEach((x, i) => {
     const g = s => `<g data-i="${i}" class="${editable ? 'pz-el' : ''}">${s}</g>`;
     if (PZ_FLECHAS.includes(x.t)) {
-      const recta = `M${x.x1} ${x.y1} L${x.x2} ${x.y2}`;
+      let x2 = x.x2, y2 = x.y2;
+      const L = Math.hypot(x2 - x.x1, y2 - x.y1);
+      if (L > 14 && el.some(p => (p.t === 'O' || p.t === 'X') && Math.hypot(p.x - x2, p.y - y2) < 6)) {
+        x2 = Math.round(x2 - (x2 - x.x1) * 9 / L); y2 = Math.round(y2 - (y2 - x.y1) * 9 / L);
+      }
+      const recta = `M${x.x1} ${x.y1} L${x2} ${y2}`;
       const zona = editable ? `<path d="${recta}" stroke="transparent" stroke-width="10" fill="none"/>` : '';
-      const trazo = x.t === 'bote' ? PZ.boteOndulado(ondulada(x.x1, x.y1, x.x2, x.y2)) : PZ[x.t](recta);
+      const trazo = x.t === 'bote' ? PZ.boteOndulado(ondulada(x.x1, x.y1, x2, y2)) : PZ[x.t](recta);
       flechas += g(zona + trazo);
     }
     else if (x.t === 'C') conos += g(PZ.cono(x.x, x.y));
@@ -1243,13 +1251,14 @@ const HERRAMIENTAS = [
 
 function editorPizarraHTML(pizarra) {
   ED.el = pizarra ? pizarra.el.map(x => ({ ...x })) : [];
-  ED.historial = []; ED.arrastre = null; ED.previo = ''; ED.herramienta = 'O';
+  ED.historial = []; ED.arrastre = null; ED.previo = ''; ED.herramienta = ED.el.length ? 'mover' : 'O';
   return `<div class="editor-pz">
-    <h4>🗺️ Pizarra del ejercicio <small class="tenue">— dibújala tú; si la dejas vacía se usa el dibujo automático</small></h4>
+    <h4>🗺️ Pizarra del ejercicio <small class="tenue">— mueve los jugadores, añade o borra lo que quieras</small></h4>
     <div class="pz-barra">
       ${HERRAMIENTAS.map(([k, ico, nombre]) => `<button type="button" data-h="${k}" onclick="pzHerramienta('${k}')" title="${nombre}">${ico} <span>${nombre}</span></button>`).join('')}
       <span class="pz-sep"></span>
       <button type="button" onclick="pzDeshacer()" title="Deshacer">↶ <span>Deshacer</span></button>
+      <button type="button" onclick="pzAutomatica()" title="Volver al dibujo automático">🤖 <span>Automático</span></button>
       <button type="button" class="peligro" onclick="pzVaciar()" title="Vaciar la pizarra">🗑 <span>Vaciar</span></button>
     </div>
     <div id="pzLienzo"></div>
@@ -1263,12 +1272,19 @@ function pzPintar() {
   lienzo.innerHTML = svgPista(dibujarElementos(ED.el, true) + ED.previo, null, 'id="pzSvg" class="pz-svg"');
   document.querySelectorAll('.pz-barra [data-h]').forEach(b => b.classList.toggle('activa', b.dataset.h === ED.herramienta));
   const h = HERRAMIENTAS.find(x => x[0] === ED.herramienta);
-  $('#pzAyuda').textContent = `${h[1]} ${h[2]}: ${h[3]}` + (ED.el.length ? '' : '  ·  La pizarra está vacía: se usará el dibujo automático.');
+  $('#pzAyuda').textContent = `${h[1]} ${h[2]}: ${h[3]}` + (ED.el.length ? '' : '  ·  La pizarra está vacía: si la guardas así se usará el dibujo automático.');
 }
 
 function pzHerramienta(k) { ED.herramienta = k; pzPintar(); }
 function pzGuardarHistorial() { ED.historial.push(JSON.stringify(ED.el)); if (ED.historial.length > 50) ED.historial.shift(); }
 function pzDeshacer() { if (ED.historial.length) { ED.el = JSON.parse(ED.historial.pop()); pzPintar(); } }
+// Carga el dibujo automático según lo escrito ahora en el formulario (nombre, objetivo, descripción)
+function pzAutomatica() {
+  const f = $('#frm'), v = n => f.querySelector(`[name=${n}]`)?.value || '';
+  pzGuardarHistorial();
+  ED.el = pizarraAutomatica({ nombre: v('nombre'), objetivo: v('objetivo'), descripcion: v('descripcion') }).el;
+  ED.herramienta = 'mover'; pzPintar();
+}
 function pzVaciar() { if (ED.el.length && confirm('¿Vaciar la pizarra?')) { pzGuardarHistorial(); ED.el = []; pzPintar(); } }
 
 // Pasa la posición del ratón/dedo a coordenadas de la pista (0-240 x 0-140)
@@ -1307,7 +1323,16 @@ function pzActivar() {
       ED.previo = `<g opacity=".55">${dibujarElementos([x])}</g>`;
     } else {
       const el = ED.el[a.i], dx = p.x - a.x, dy = p.y - a.y;
-      if (PZ_PUNTOS.includes(el.t)) { el.x += dx; el.y += dy; }
+      if (PZ_PUNTOS.includes(el.t)) {
+        // las flechas que salen o llegan a este jugador (y su balón) se mueven con él
+        if (el.t === 'O' || el.t === 'X') ED.el.forEach(f => {
+          if (f.t === 'B' && Math.hypot(f.x - el.x, f.y - el.y) < 12) { f.x += dx; f.y += dy; }
+          if (!PZ_FLECHAS.includes(f.t)) return;
+          if (Math.hypot(f.x1 - el.x, f.y1 - el.y) < 6) { f.x1 += dx; f.y1 += dy; }
+          if (Math.hypot(f.x2 - el.x, f.y2 - el.y) < 6) { f.x2 += dx; f.y2 += dy; }
+        });
+        el.x += dx; el.y += dy;
+      }
       else { el.x1 += dx; el.y1 += dy; el.x2 += dx; el.y2 += dy; }
       a.x = p.x; a.y = p.y;
     }
@@ -1360,7 +1385,7 @@ function vistaEjercicio(id) {
     </div>
     <div class="dos-col">
       <div class="panel"><h3>🗺️ Pizarra del ejercicio</h3>${miniatura(e, true)}${LEYENDA_PISTA}
-        <p class="leyenda">${leerPizarra(e) ? '✏️ Pizarra dibujada por el entrenador.' : '🤖 Dibujo automático según el tipo de ejercicio. Pulsa "✏️ Editar" para dibujar la tuya.'}</p></div>
+        <p class="leyenda">${leerPizarra(e) ? '✏️ Pizarra dibujada por el entrenador.' : '🤖 Dibujo automático según el tipo de ejercicio. Pulsa "✏️ Editar" para mover los jugadores y cambiarla.'}</p></div>
       <div class="panel"><h3>📝 Descripción</h3>${esc(e.descripcion || 'Sin descripción. Pulsa "Editar" para añadirla.')}</div>
     </div>
     <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>`;

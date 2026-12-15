@@ -1,5 +1,5 @@
 -- =====================================================================
--- 009_pizarra_ejercicio.sql — PENDIENTE DE APROBACIÓN del grupo
+-- 009_pizarra_ejercicio.sql — APROBADA por el grupo ("haz lo que haga falta") y aplicada el 15-12-2026
 --
 -- Para que cada entrenador pueda dibujar la pizarra de un ejercicio con el
 -- editor de la app, el dibujo se tiene que guardar en algún sitio.

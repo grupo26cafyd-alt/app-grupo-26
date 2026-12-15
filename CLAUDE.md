@@ -23,6 +23,10 @@ Pestañas:
   justificada, retraso).
 - **Ejercicios**: catálogo reutilizable; cada ejercicio puede tener un vídeo de
   YouTube, Vimeo o mp4.
+  Cada ejercicio tiene una pizarra: por defecto un dibujo automático según el
+  tipo de ejercicio, que el entrenador puede editar (mover jugadores, añadir
+  flechas de movimiento, pase, bote y tiro, conos...). Si la edita, se guarda en
+  la columna `ejercicio.pizarra` (jsonb, migración 009); si no, queda `null`.
 - **Lesiones**: fecha de alta prevista y fecha de alta real.
 - **Partidos**: el club propio contra un rival; el resultado se calcula
   comparando puntos; estadísticas por jugador (minutos, tiros libres, de 2 y de
@@ -51,7 +55,8 @@ Pestañas:
   región `eu-west-3` (París). Migraciones aplicadas: `001_tablas`, `002_seguridad`,
   `003_equipo_insertar_sin_login`, `004_insertar_sin_login_resto`,
   `005_editar_borrar_sin_login`, `006_login_por_entrenador` (deshecha por la
-  `007_deshacer_login_por_entrenador`) y `008_volver_login_por_entrenador`.
+  `007_deshacer_login_por_entrenador`), `008_volver_login_por_entrenador` y
+  `009_pizarra_ejercicio`.
 - **Inicio de sesión (desde la 008)**: cada entrenador entra con correo y
   contraseña (Supabase Auth). `equipo`, `partido` y `ejercicio` tienen la
   columna `id_usuario` (dueño, por defecto `auth.uid()`); las demás tablas
