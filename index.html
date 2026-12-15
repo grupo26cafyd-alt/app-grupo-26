@@ -261,6 +261,18 @@
   .miniatura .marca { position: absolute; right: 10px; bottom: 10px; line-height: 1; background: rgba(15,23,42,.8); color: #fff;
                       font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px; }
   .miniatura.grande { margin: 0 0 4px; border-radius: 14px; max-width: 560px; }
+  /* Editor de pizarra (dentro del formulario de ejercicio) */
+  dialog:has(.editor-pz) { width: min(940px, 96vw); }
+  .editor-pz { margin-top: 18px; border-top: 1px solid var(--borde); padding-top: 14px; }
+  .editor-pz h4 { font-size: 16px; margin-bottom: 10px; }
+  .editor-pz h4 small { font-weight: 500; font-size: 13px; }
+  .pz-barra { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .pz-barra button { padding: 6px 10px; font-size: 13px; }
+  .pz-barra button.activa { background: var(--c); border-color: var(--c); color: var(--blanco); font-weight: 600; }
+  .pz-sep { flex: 1; }
+  .pz-svg { width: 100%; max-width: 760px; margin: 0 auto; height: auto; display: block; border-radius: 14px; touch-action: none; cursor: crosshair; user-select: none; }
+  .pz-el { cursor: pointer; }
+  @media (max-width: 860px) { .pz-barra button span { display: none; } }
   .leyenda-pista { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--gris); margin-top: 10px; }
 
   /* Móvil: el menú lateral pasa arriba */
@@ -296,6 +308,7 @@
 <!-- Puntas de flecha que usan las miniaturas de los ejercicios -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <marker id="punta" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1e293b"/></marker>
+  <marker id="punta-tiro" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8590c"/></marker>
 </defs></svg>
 <div id="toast"></div>
 
@@ -561,6 +574,7 @@ const ENTIDADES = {
       { col: 'video_url', label: 'Vídeo explicativo (enlace de YouTube, Vimeo o .mp4)', tipo: 'url' },
       { col: 'descripcion', label: 'Descripción', tipo: 'textarea' },
     ],
+    pizarra: true,   // el formulario incluye el editor de pizarra (columna "pizarra")
   },
   // Equipos propios y rivales: la misma tabla equipo, cambia el "tipo"
   club: {
@@ -636,6 +650,7 @@ function abrirFormulario(ent, id = null) {
   dlg.innerHTML = `<form id="frm">
       <h3>${fila ? 'Editar' : 'Nuevo'} ${cfg.singular}</h3>
       <div class="rejilla">${cfg.campos.map(c => campoHTML(c, valorInicial(c))).join('')}</div>
+      ${cfg.pizarra ? editorPizarraHTML(leerPizarra(fila)) : ''}
       <div class="acciones">
         <button type="button" onclick="cerrarDialogo()">Cancelar</button>
         <button class="primario">Guardar</button>
@@ -645,15 +660,18 @@ function abrirFormulario(ent, id = null) {
     const datos = leerFormulario(ev.target, cfg.campos);
     if (cfg.delEquipo && !fila) datos.id_equipo = EQUIPO.id_equipo;
     if (cfg.fijos) Object.assign(datos, cfg.fijos);
+    if (cfg.pizarra) datos.pizarra = ED.el.length ? { v: 1, el: ED.el } : null;   // vacía = dibujo automático
     const { error } = fila
       ? await sb.from(cfg.tabla).update(datos).eq(cfg.pk, id)
       : await sb.from(cfg.tabla).insert(datos);
+    if (error && /pizarra/.test(error.message || '')) return aviso('Falta la columna "pizarra" en Supabase: hay que ejecutar la migración 009 (ver supabase/migraciones).', true);
     if (error) return aviso(traducirError(error), true);
     cerrarDialogo();
     aviso('Guardado ✓');
     await recargar();
   };
   dlg.showModal();
+  if (cfg.pizarra) pzActivar();
 }
 
 async function borrar(ent, id) {
@@ -1092,18 +1110,40 @@ function tipoEjercicio(e) {
   return PLANTILLAS.find(p => p.claves.some(c => texto.includes(c)))?.tipo || 'general';
 }
 
-function miniatura(e, grande = false) {
-  // Piezas del dibujo
-  const O = (x, y, n = '') => `<circle cx="${x}" cy="${y}" r="7" fill="#1c7ed6" stroke="#fff" stroke-width="1.5"/>` +
-    (n ? `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${n}</text>` : '');
-  const X = (x, y) => `<g stroke="#e03131" stroke-width="3" stroke-linecap="round"><path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/></g>`;
-  const mov = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#punta)"/>`;
-  const pase = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#punta)"/>`;
-  const bote = d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="1.5 3" stroke-linecap="round" marker-end="url(#punta)"/>`;
-  const cono = (x, y) => `<path d="M${x} ${y - 6} L${x + 5} ${y + 4} L${x - 5} ${y + 4} z" fill="#f08c00" stroke="#fff" stroke-width="1"/>`;
-  const balon = (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="#e8590c" stroke="#7c2d12" stroke-width="1"/>`;
+// Piezas del dibujo (las usan las miniaturas automáticas y las pizarras dibujadas a mano)
+const PZ = {
+  O: (x, y, n = '') => `<circle cx="${x}" cy="${y}" r="7" fill="#1c7ed6" stroke="#fff" stroke-width="1.5"/>` +
+    (n ? `<text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${n}</text>` : ''),
+  X: (x, y) => `<g stroke="#e03131" stroke-width="3" stroke-linecap="round"><path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/></g>`,
+  mov: d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="2" marker-end="url(#punta)"/>`,
+  pase: d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#punta)"/>`,
+  bote: d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.6" stroke-dasharray="1.5 3" stroke-linecap="round" marker-end="url(#punta)"/>`,
+  boteOndulado: d => `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#punta)"/>`,
+  tiro: d => `<path d="${d}" fill="none" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 3" marker-end="url(#punta-tiro)"/>`,
+  cono: (x, y) => `<path d="M${x} ${y - 6} L${x + 5} ${y + 4} L${x - 5} ${y + 4} z" fill="#f08c00" stroke="#fff" stroke-width="1"/>`,
+  balon: (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="#e8590c" stroke="#7c2d12" stroke-width="1"/>`,
+};
 
-  // Lo que cambia según el tipo de ejercicio
+// Media pista: suelo, zona, tiro libre, línea de 3, tablero y aro
+const PISTA = `
+  <rect width="240" height="140" fill="#e9c08f"/>
+  <g fill="none" stroke="#fff" stroke-width="2" opacity=".95">
+    <rect x="1" y="1" width="238" height="138"/>
+    <rect x="92" y="1" width="56" height="54" fill="rgba(255,255,255,.12)"/>
+    <circle cx="120" cy="55" r="18"/>
+    <path d="M22 1 V22 A100 100 0 0 0 218 22 V1"/>
+    <path d="M100 139 A20 20 0 0 1 140 139"/>
+  </g>
+  <path d="M108 8 H132" stroke="#334155" stroke-width="3"/>
+  <circle cx="120" cy="15" r="5" fill="none" stroke="#e8590c" stroke-width="2"/>`;
+
+const colorIntensidad = i => ({ Baja: '#2f9e44', Media: '#f08c00', Alta: '#e03131' }[i] || '#94a3b8');
+const svgPista = (contenido, color, atributos = '') => `<svg viewBox="0 0 240 140" ${atributos}>${PISTA}${contenido}` +
+  (color ? `<rect x="0" y="136" width="240" height="4" fill="${color}"/>` : '') + '</svg>';
+
+function miniatura(e, grande = false) {
+  const { O, X, mov, pase, bote, cono, balon } = PZ;
+  // Dibujos automáticos: cambian según el tipo de ejercicio
   const DIBUJOS = {
     calentamiento: () => [[40, 120], [80, 95], [120, 120], [160, 95], [200, 120]].map(([x, y]) => cono(x, y)).join('') +
       mov('M20 132 Q60 70 80 108 T120 108 T160 108 T215 100') + O(20, 132),
@@ -1124,29 +1164,169 @@ function miniatura(e, grande = false) {
       pase('M113 106 L52 84') + mov('M195 72 Q200 40 152 22'),
     general: () => O(120, 115, 1) + balon(127, 110) + bote('M120 107 L120 40') + mov('M120 40 L120 26'),
   };
-
-  const tipo = tipoEjercicio(e);
-  const color = { Baja: '#2f9e44', Media: '#f08c00', Alta: '#e03131' }[e.intensidad] || '#94a3b8';
-  // Media pista: suelo, zona, tiro libre, línea de 3, tablero y aro
-  const pista = `
-    <rect width="240" height="140" fill="#e9c08f"/>
-    <g fill="none" stroke="#fff" stroke-width="2" opacity=".95">
-      <rect x="1" y="1" width="238" height="138"/>
-      <rect x="92" y="1" width="56" height="54" fill="rgba(255,255,255,.12)"/>
-      <circle cx="120" cy="55" r="18"/>
-      <path d="M22 1 V22 A100 100 0 0 0 218 22 V1"/>
-      <path d="M100 139 A20 20 0 0 1 140 139"/>
-    </g>
-    <path d="M108 8 H132" stroke="#334155" stroke-width="3"/>
-    <circle cx="120" cy="15" r="5" fill="none" stroke="#e8590c" stroke-width="2"/>`;
-  const svg = `<svg viewBox="0 0 240 140" role="img" aria-label="Esquema del ejercicio ${esc(e.nombre)}">
-    ${pista}${DIBUJOS[tipo]()}
-    <rect x="0" y="136" width="240" height="4" fill="${color}"/></svg>`;
+  // Si el entrenador ha dibujado su propia pizarra, se usa esa
+  const propia = leerPizarra(e);
+  const dibujo = propia ? dibujarElementos(propia.el) : DIBUJOS[tipoEjercicio(e)]();
+  const svg = svgPista(dibujo, colorIntensidad(e.intensidad), `role="img" aria-label="Pizarra del ejercicio ${esc(e.nombre)}"`);
   return `<div class="miniatura ${grande ? 'grande' : ''}">${svg}${e.video_url ? '<span class="marca">▶ Vídeo</span>' : ''}</div>`;
 }
 
 const LEYENDA_PISTA = `<div class="leyenda-pista"><span><b style="color:#1c7ed6">●</b> Atacante</span><span><b style="color:#e03131">✕</b> Defensor</span>
-  <span>━➜ Movimiento</span><span>╌➜ Pase</span><span>┄➜ Bote</span><span><b style="color:#f08c00">▲</b> Cono</span></div>`;
+  <span>━➜ Movimiento</span><span>╌➜ Pase</span><span>〰➜ Bote</span><span><b style="color:#e8590c">╌➜ Tiro</b></span><span><b style="color:#f08c00">▲</b> Cono</span></div>`;
+
+// =====================================================================
+// PIZARRA DIBUJADA A MANO
+// Se guarda en la columna "pizarra" (tipo jsonb) de la tabla ejercicio, así:
+//   { "v": 1, "el": [ {"t":"O","x":120,"y":110}, {"t":"pase","x1":..,"y1":..,"x2":..,"y2":..}, ... ] }
+//   t = O atacante | X defensor | B balón | C cono | mov | pase | bote | tiro
+// Las coordenadas van de 0 a 240 (ancho) y de 0 a 140 (alto); la canasta está arriba.
+// =====================================================================
+const PZ_PUNTOS = ['O', 'X', 'B', 'C'];
+const PZ_FLECHAS = ['mov', 'pase', 'bote', 'tiro'];
+
+// Lee la pizarra guardada y se queda solo con lo que se sabe dibujar (por seguridad)
+function leerPizarra(e) {
+  let p = e?.pizarra;
+  if (typeof p === 'string') { try { p = JSON.parse(p); } catch (err) { return null; } }
+  if (!p || !Array.isArray(p.el)) return null;
+  const n = v => Math.max(0, Math.min(240, Math.round(Number(v) || 0)));
+  const el = p.el.filter(x => x && (PZ_PUNTOS.includes(x.t) || PZ_FLECHAS.includes(x.t))).map(x =>
+    PZ_PUNTOS.includes(x.t) ? { t: x.t, x: n(x.x), y: n(x.y) } : { t: x.t, x1: n(x.x1), y1: n(x.y1), x2: n(x.x2), y2: n(x.y2) });
+  return el.length ? { v: 1, el } : null;
+}
+
+// Línea ondulada para el bote
+function ondulada(x1, y1, x2, y2) {
+  const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+  const tramos = Math.max(1, Math.floor((L - 8) / 4));
+  let d = `M${x1} ${y1}`;
+  for (let k = 1; k <= tramos; k++) {
+    const s = k * 4, o = k % 2 ? 2.5 : -2.5;
+    d += ` L${(x1 + ux * s - uy * o).toFixed(1)} ${(y1 + uy * s + ux * o).toFixed(1)}`;
+  }
+  return d + ` L${x2} ${y2}`;
+}
+
+// Dibuja los elementos. "editable" añade una zona invisible más gruesa para poder tocar las flechas.
+function dibujarElementos(el, editable = false) {
+  let flechas = '', conos = '', defensores = '', atacantes = '', balones = '', numero = 0;
+  el.forEach((x, i) => {
+    const g = s => `<g data-i="${i}" class="${editable ? 'pz-el' : ''}">${s}</g>`;
+    if (PZ_FLECHAS.includes(x.t)) {
+      const recta = `M${x.x1} ${x.y1} L${x.x2} ${x.y2}`;
+      const zona = editable ? `<path d="${recta}" stroke="transparent" stroke-width="10" fill="none"/>` : '';
+      const trazo = x.t === 'bote' ? PZ.boteOndulado(ondulada(x.x1, x.y1, x.x2, x.y2)) : PZ[x.t](recta);
+      flechas += g(zona + trazo);
+    }
+    else if (x.t === 'C') conos += g(PZ.cono(x.x, x.y));
+    else if (x.t === 'X') defensores += g(PZ.X(x.x, x.y) + (editable ? `<circle cx="${x.x}" cy="${x.y}" r="7" fill="transparent"/>` : ''));
+    else if (x.t === 'O') atacantes += g(PZ.O(x.x, x.y, ++numero));
+    else if (x.t === 'B') balones += g(PZ.balon(x.x, x.y) + (editable ? `<circle cx="${x.x}" cy="${x.y}" r="7" fill="transparent"/>` : ''));
+  });
+  return flechas + conos + defensores + atacantes + balones;   // jugadores por encima de las flechas
+}
+
+// --------------------------- Editor ---------------------------------
+const ED = { el: [], herramienta: 'O', historial: [], arrastre: null, previo: '' };
+const HERRAMIENTAS = [
+  ['mover', '✋', 'Mover', 'Arrastra cualquier elemento para cambiarlo de sitio.'],
+  ['O', '🔵', 'Atacante', 'Toca la pista para poner un atacante (se numeran solos).'],
+  ['X', '❌', 'Defensor', 'Toca la pista para poner un defensor.'],
+  ['B', '🏀', 'Balón', 'Toca la pista para poner el balón (al lado de quien lo tiene).'],
+  ['C', '🔺', 'Cono', 'Toca la pista para poner un cono.'],
+  ['mov', '➜', 'Movimiento', 'Arrastra desde el jugador hasta donde va.'],
+  ['pase', '⇢', 'Pase', 'Arrastra desde quien pasa hasta quien recibe.'],
+  ['bote', '〰', 'Bote', 'Arrastra desde el jugador por donde va botando.'],
+  ['tiro', '🎯', 'Tiro', 'Arrastra desde quien tira hasta la canasta.'],
+  ['borrar', '🧽', 'Borrar', 'Toca un elemento para quitarlo.'],
+];
+
+function editorPizarraHTML(pizarra) {
+  ED.el = pizarra ? pizarra.el.map(x => ({ ...x })) : [];
+  ED.historial = []; ED.arrastre = null; ED.previo = ''; ED.herramienta = 'O';
+  return `<div class="editor-pz">
+    <h4>🗺️ Pizarra del ejercicio <small class="tenue">— dibújala tú; si la dejas vacía se usa el dibujo automático</small></h4>
+    <div class="pz-barra">
+      ${HERRAMIENTAS.map(([k, ico, nombre]) => `<button type="button" data-h="${k}" onclick="pzHerramienta('${k}')" title="${nombre}">${ico} <span>${nombre}</span></button>`).join('')}
+      <span class="pz-sep"></span>
+      <button type="button" onclick="pzDeshacer()" title="Deshacer">↶ <span>Deshacer</span></button>
+      <button type="button" class="peligro" onclick="pzVaciar()" title="Vaciar la pizarra">🗑 <span>Vaciar</span></button>
+    </div>
+    <div id="pzLienzo"></div>
+    <p class="leyenda" id="pzAyuda"></p>
+  </div>`;
+}
+
+function pzPintar() {
+  const lienzo = $('#pzLienzo');
+  if (!lienzo) return;
+  lienzo.innerHTML = svgPista(dibujarElementos(ED.el, true) + ED.previo, null, 'id="pzSvg" class="pz-svg"');
+  document.querySelectorAll('.pz-barra [data-h]').forEach(b => b.classList.toggle('activa', b.dataset.h === ED.herramienta));
+  const h = HERRAMIENTAS.find(x => x[0] === ED.herramienta);
+  $('#pzAyuda').textContent = `${h[1]} ${h[2]}: ${h[3]}` + (ED.el.length ? '' : '  ·  La pizarra está vacía: se usará el dibujo automático.');
+}
+
+function pzHerramienta(k) { ED.herramienta = k; pzPintar(); }
+function pzGuardarHistorial() { ED.historial.push(JSON.stringify(ED.el)); if (ED.historial.length > 50) ED.historial.shift(); }
+function pzDeshacer() { if (ED.historial.length) { ED.el = JSON.parse(ED.historial.pop()); pzPintar(); } }
+function pzVaciar() { if (ED.el.length && confirm('¿Vaciar la pizarra?')) { pzGuardarHistorial(); ED.el = []; pzPintar(); } }
+
+// Pasa la posición del ratón/dedo a coordenadas de la pista (0-240 x 0-140)
+function pzPunto(ev) {
+  const svg = $('#pzSvg');
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return { x: Math.round(Math.max(4, Math.min(236, p.x))), y: Math.round(Math.max(4, Math.min(136, p.y))) };
+}
+// Si una flecha empieza cerca de un jugador, se engancha a su centro
+function pzEnganchar(p) {
+  const cerca = ED.el.filter(x => PZ_PUNTOS.includes(x.t)).find(x => Math.hypot(x.x - p.x, x.y - p.y) < 10);
+  return cerca ? { x: cerca.x, y: cerca.y } : p;
+}
+
+function pzActivar() {
+  const lienzo = $('#pzLienzo');
+  lienzo.addEventListener('pointerdown', ev => {
+    if (!ev.target.closest('#pzSvg')) return;
+    ev.preventDefault();
+    const p = pzPunto(ev), h = ED.herramienta;
+    const tocado = ev.target.closest('[data-i]');
+    const i = tocado ? Number(tocado.dataset.i) : -1;
+    if (PZ_PUNTOS.includes(h)) { pzGuardarHistorial(); ED.el.push({ t: h, x: p.x, y: p.y }); }
+    else if (PZ_FLECHAS.includes(h)) { const ini = pzEnganchar(p); ED.arrastre = { tipo: 'flecha', x1: ini.x, y1: ini.y }; }
+    else if (h === 'borrar' && i >= 0) { pzGuardarHistorial(); ED.el.splice(i, 1); }
+    else if (h === 'mover' && i >= 0) { pzGuardarHistorial(); ED.arrastre = { tipo: 'mover', i, x: p.x, y: p.y }; }
+    pzPintar();
+  });
+  lienzo.addEventListener('pointermove', ev => {
+    const a = ED.arrastre;
+    if (!a || !$('#pzSvg')) return;
+    const p = pzPunto(ev);
+    if (a.tipo === 'flecha') {
+      const x = { t: ED.herramienta, x1: a.x1, y1: a.y1, x2: p.x, y2: p.y };
+      ED.previo = `<g opacity=".55">${dibujarElementos([x])}</g>`;
+    } else {
+      const el = ED.el[a.i], dx = p.x - a.x, dy = p.y - a.y;
+      if (PZ_PUNTOS.includes(el.t)) { el.x += dx; el.y += dy; }
+      else { el.x1 += dx; el.y1 += dy; el.x2 += dx; el.y2 += dy; }
+      a.x = p.x; a.y = p.y;
+    }
+    pzPintar();
+  });
+  const soltar = ev => {
+    const a = ED.arrastre;
+    if (!a) return;
+    if (a.tipo === 'flecha' && $('#pzSvg')) {
+      const p = pzPunto(ev);
+      if (Math.hypot(p.x - a.x1, p.y - a.y1) > 8) { pzGuardarHistorial(); ED.el.push({ t: ED.herramienta, x1: a.x1, y1: a.y1, x2: p.x, y2: p.y }); }
+    }
+    ED.arrastre = null; ED.previo = '';
+    pzPintar();
+  };
+  lienzo.addEventListener('pointerup', soltar);
+  lienzo.addEventListener('pointerleave', soltar);
+  pzPintar();
+}
 
 // Convierte un enlace de YouTube/Vimeo en un reproductor incrustado
 function htmlVideo(url) {
@@ -1179,7 +1359,8 @@ function vistaEjercicio(id) {
       ${kpi('🔁', DB.incluye.filter(x => x.id_ejercicio === id).length, 'Sesiones en las que se usa')}
     </div>
     <div class="dos-col">
-      <div class="panel"><h3>🗺️ Esquema del ejercicio</h3>${miniatura(e, true)}${LEYENDA_PISTA}</div>
+      <div class="panel"><h3>🗺️ Pizarra del ejercicio</h3>${miniatura(e, true)}${LEYENDA_PISTA}
+        <p class="leyenda">${leerPizarra(e) ? '✏️ Pizarra dibujada por el entrenador.' : '🤖 Dibujo automático según el tipo de ejercicio. Pulsa "✏️ Editar" para dibujar la tuya.'}</p></div>
       <div class="panel"><h3>📝 Descripción</h3>${esc(e.descripcion || 'Sin descripción. Pulsa "Editar" para añadirla.')}</div>
     </div>
     <div class="panel"><h3>▶ Vídeo explicativo</h3>${htmlVideo(e.video_url)}</div>`;
